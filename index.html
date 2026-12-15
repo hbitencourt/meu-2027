@@ -121,7 +121,7 @@ label.chk input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--
 <script>
 {
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 1 (v1.1)';
+const VERSAO = 'Parte 1 (v1.2)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -378,10 +378,17 @@ function datasMeta(m, ini, fim) {
   if (m.fonte === 'album') return [...new Set(albunsEntre(ini, fim).map(a => a.data))];
   return ocorrencias(m.habito, ini, fim).map(o => o.data);
 }
+// mês que ainda não chegou: mostra o que já foi lançado para ele (ex.: gasto com data futura)
 function avaliar(m, ym) {
+  const fut = {cor:'fut', pct:0, txt:'Ainda não começou'};
+  if (ym + '-01' <= hoje()) return avaliarMes(m, ym);
+  if (m.periodo === 'dia' || m.periodo === 'semana') return fut;
+  const r = avaliarMes(m, ym);
+  return r.pct > 0 ? r : fut;
+}
+function avaliarMes(m, ym) {
   const t = hoje(); const [y, mo] = ym.split('-').map(Number);
   const ini = ym + '-01', fim = ym + '-' + pad(diasNoMes(y, mo));
-  if (ini > t) return {cor:'fut', pct:0, txt:'Ainda não começou'};
   const fechado = fim < t;
   const alvo = (v, total, fmt) => ({cor: v >= total ? 'ok' : fechado ? 'bad' : 'rose', pct: total ? v/total : 1, txt: fmt});
   const limite = (v, max, fmt) => ({cor: corLimite(v, max), pct: max ? v/max : (v ? 1 : 0), txt: fmt});
