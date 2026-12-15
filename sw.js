@@ -1,7 +1,7 @@
 // Service worker do Meu 2027: funciona sem internet.
-const VERSAO = 'meu2027-v3';
+const VERSAO = 'meu2027-v6';
 const ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
-  'core.js', 'hoje.js', 'financeiro.js', 'metas.js', 'habitos.js', 'calendario.js', 'faculdade.js', 'ajustes.js', 'app.js'];
+  'core.js', 'hoje.js', 'financeiro.js', 'metas.js', 'habitos.js', 'calendario.js', 'faculdade.js', 'saude.js', 'invest.js', 'atividades.js', 'ajustes.js', 'app.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));

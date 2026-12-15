@@ -1,6 +1,6 @@
 // Meu 2027: base (dados, armazenamento, utilidades)
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 2 (v2.2)';
+const VERSAO = 'Parte 3 (v3.0)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -8,7 +8,7 @@ const DSEM = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const CONTAS = {salario:'Salário', caju:'Caju'};
 const STATUS = {pendente:'Pendente', pago:'Pago', guardado:'Guardado'};
 const MOTIVOS = ['Aniversário','Show','Almoço sem marmita','Outro'];
-const COLS = ['gastos','orcamentos','fixos','categorias','parcelas','metas','habitos','habitosDef','albuns','config','geracoes','eventos','materias','avaliacoes','anotacoes','cartoes','faturas','presencas','tarefas'];
+const COLS = ['gastos','orcamentos','fixos','categorias','parcelas','metas','habitos','habitosDef','albuns','config','geracoes','eventos','materias','avaliacoes','anotacoes','cartoes','faturas','presencas','tarefas','treinos','alimentacao','fundos','comprasFii','proventos','investOutros','livros','citacoes','wishlist','ouvir'];
 
 const CAT_PADRAO = ['Lazer','Necessidade','Parcela','Cartão','Presente','Alimentação','Café da manhã','Uber','Entretenimento','Assinatura','Guardar','Investimento','Compras online','Pokémon'].map((nome,i)=>({id:'c'+i,nome,ordem:i}));
 const FIXOS_PADRAO = [
@@ -38,7 +38,7 @@ const METAS_PADRAO = [
   {id:'m_academia',nome:'Academia 4 vezes por semana',fonte:'habito',habito:'academia',tipo:'alvo',valor:4,periodo:'semana',desc:''},
   {id:'m_agua',nome:'Beber 2,5 L de água por dia',fonte:'habito',habito:'agua',tipo:'alvo',valor:1,periodo:'dia',desc:''},
   {id:'m_album',nome:'1 álbum diferente por dia',fonte:'album',tipo:'alvo',valor:1,periodo:'dia',desc:''}
-].map((m,i)=>({...m,ordem:i}));
+].map((m,i)=>({...m,ordem:i})).concat([{id:'m_fii',nome:'Pelo menos 10 cotas de FIIs',fonte:'fii',tipo:'alvo',valor:10,periodo:'mes',desc:'Das 13 planejadas, com a XPML11 obrigatória.',ordem:1.5}]);
 const CFG_PADRAO = {id:'geral',diasTreino:[1,2,3,4],orcSalario:2000,orcCaju:1800,ultimoBackup:0};
 
 /* ================= Utilidades ================= */
@@ -288,6 +288,7 @@ function avaliar(m, ym) {
   return r.pct > 0 ? r : fut;
 }
 function avaliarMes(m, ym) {
+  if (m.fonte === 'fii') return avaliarFii(m, ym);
   const t = hoje(); const [y, mo] = ym.split('-').map(Number);
   const ini = ym + '-01', fim = ym + '-' + pad(diasNoMes(y, mo));
   const fechado = fim < t;

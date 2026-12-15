@@ -29,6 +29,7 @@ function pendentesHoje() {
     const v = faturaTotal(c.id, ym), dt = datasFatura(c.id, ym);
     if (v > 0 && !faturaPaga(c.id, ym) && dt.vence <= t) it.push({k:'fat:' + c.id + '_' + ym, titulo:'Fatura ' + c.nome, sub:`${brl(v)} · ${dt.vence === t ? 'vence hoje' : 'venceu em ' + dataCurta(dt.vence)}`, tag: dt.vence < t ? 'Atrasada' : ''});
   }
+  { const mf = metas().find(x => x.fonte === 'fii'); if (mf && +t.slice(8) >= 25 && mesesAno().includes(t.slice(0, 7))) { const r = avaliarFii(mf, t.slice(0, 7)); if (r.cor !== 'ok') it.push({k:'fii', titulo:'Comprar cotas de FIIs', sub:r.txt}); } }
   [...D.gastos.values()].filter(g => g.status === 'pendente' && g.conta !== 'cartao' && g.data && g.data <= t).sort((a,b) => a.data.localeCompare(b.data))
     .forEach(g => it.push({k:'conta:' + g.id, titulo:g.nome, sub:`${CONTAS[g.conta] || ''} · ${brl(g.valor)} · ${g.data === t ? 'vence hoje' : 'venceu em ' + dataCurta(g.data)}`, tag: g.data < t ? 'Atrasada' : ''}));
   return it;
@@ -67,32 +68,37 @@ function vHoje() {
 
 function formTreino() {
   abrir(`<h2>Treino feito</h2><form id="f"><label>Anotação (opcional)<textarea name="nota" rows="4" placeholder="Treino feito, cargas, como foi"></textarea></label>
-    <div class="acoes"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn">Salvar treino</button></div></form>`, el => {
+    <div class="acoes"><button type="button" class="btn sec" id="comp">Registrar exercícios</button><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn">Salvar treino</button></div></form>`, el => {
     const f = el.querySelector('#f');
+    el.querySelector('#comp').addEventListener('click', () => formTreinoCompleto(null, hoje()));
     f.addEventListener('submit', e => { e.preventDefault(); const nota = f.nota.value.trim(); fechar();
       acao('Treino registrado', () => put('habitos', {id: uid(), habito: 'academia', data: hoje(), nota, excecao: false, criado: Date.now()})); });
   });
 }
-function formAlbum() {
-  abrir(`<h2>Álbum do dia</h2><form id="f" autocomplete="off">
-    <label>Álbum<input name="nome" required></label>
-    <label>Artista<input name="artista" required></label>
+function formAlbum(a0) {
+  const ed = !!(a0 && a0.id), a = a0 || {};
+  const nota0 = +a.nota || 0;
+  abrir(`<h2>${ed ? 'Editar álbum' : 'Álbum do dia'}</h2><form id="f" autocomplete="off">
+    <label>Álbum<input name="nome" required value="${esc(a.nome || '')}"></label>
+    <label>Artista<input name="artista" required value="${esc(a.artista || '')}"></label>
     <p class="aviso" id="dup" hidden></p>
-    <label>Nota</label><div class="estrelas">${[1,2,3,4,5].map(n => `<button type="button" data-n="${n}" aria-label="Nota ${n}">★</button>`).join('')}</div><input type="hidden" name="nota" value="">
-    <label>Data<input type="date" name="data" required value="${hoje()}"></label>
+    <label>Gênero (opcional)<input name="genero" value="${esc(a.genero || '')}"></label>
+    <label>Nota</label><div class="estrelas">${[1,2,3,4,5].map(n => `<button type="button" data-n="${n}" class="${n <= nota0 ? 'on' : ''}" aria-label="Nota ${n}">★</button>`).join('')}</div><input type="hidden" name="nota" value="${nota0 || ''}">
+    <label>Data<input type="date" name="data" required value="${esc(a.data || hoje())}"></label>
     <p class="aviso" id="err" hidden></p>
-    <div class="acoes"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn">Salvar</button></div></form>`, el => {
+    <div class="acoes">${ed ? '<button type="button" class="btn del" id="apagar">Apagar</button>' : ''}<button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn">Salvar</button></div></form>`, el => {
     const f = el.querySelector('#f');
     el.querySelectorAll('.estrelas button').forEach(b => b.addEventListener('click', () => { f.nota.value = b.dataset.n; el.querySelectorAll('.estrelas button').forEach(x => x.classList.toggle('on', +x.dataset.n <= +b.dataset.n)); }));
-    const norm = s => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const checar = () => { const n = norm(f.nome.value), a = norm(f.artista.value); const p = el.querySelector('#dup');
-      const ach = n && [...D.albuns.values()].find(x => norm(x.nome) === n && (!a || norm(x.artista || '') === a));
+    const checar = () => { const n = norm(f.nome.value), ar = norm(f.artista.value); const p = el.querySelector('#dup');
+      const ach = n && [...D.albuns.values()].find(x => x.id !== a.id && norm(x.nome) === n && (!ar || norm(x.artista || '') === ar));
       p.hidden = !ach; if (ach) p.textContent = `Você já registrou este álbum em ${dataCurta(ach.data)}/${ach.data.slice(0,4)}. A meta pede um álbum diferente por dia.`; };
-    f.nome.addEventListener('input', checar); f.artista.addEventListener('input', checar);
+    f.nome.addEventListener('input', checar); f.artista.addEventListener('input', checar); checar();
+    el.querySelector('#apagar')?.addEventListener('click', () => { fechar(); acao('Álbum apagado', () => del('albuns', a.id)); });
     f.addEventListener('submit', e => { e.preventDefault();
       if (!f.nota.value) { const p = el.querySelector('#err'); p.textContent = 'Escolha uma nota de 1 a 5.'; p.hidden = false; return; }
-      const d = {id: uid(), nome: f.nome.value.trim(), artista: f.artista.value.trim(), genero: '', data: f.data.value, nota: +f.nota.value, criado: Date.now()}; fechar();
-      acao('Álbum salvo', () => put('albuns', d)); });
+      const d = {...(ed ? a : {}), id: a.id || uid(), nome: f.nome.value.trim(), artista: f.artista.value.trim(), genero: f.genero.value.trim(), data: f.data.value, nota: +f.nota.value, criado: a.criado || Date.now()};
+      delete d.ouvirId; fechar();
+      acao(ed ? 'Álbum salvo' : 'Álbum salvo', () => { put('albuns', d); if (a.ouvirId) del('ouvir', a.ouvirId); }); });
   });
 }
 
@@ -110,6 +116,7 @@ Object.assign(A, {
     if (k === 'treino') return formTreino();
     if (k === 'agua') return acao('Água registrada', () => put('habitos', {id: uid(), habito: 'agua', data: hoje(), nota: '', excecao: false, criado: Date.now()}));
     if (k === 'album') return formAlbum();
+    if (k === 'fii') return formCompras(hoje());
     if (k.startsWith('conta:')) { const g = D.gastos.get(k.slice(6)); if (g) acao('Marcado como pago', () => put('gastos', {...g, status: 'pago', pagoEm: hoje()})); }
     if (k.startsWith('ev:')) { const e = D.eventos.get(k.slice(3)); if (e) acao('Evento feito', () => put('eventos', {...e, status: 'Feito', feitoEm: hoje(), statusAntes: e.status})); }
     if (k.startsWith('av:')) { const a = D.avaliacoes.get(k.slice(3)); if (a) formAvaliacaoFeita(a); }

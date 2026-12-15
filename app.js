@@ -3,13 +3,18 @@ function vMais() {
   const itens = [
     {k:'metas', t:'Metas', s:'Progresso do mês e visão do ano'},
     {k:'habitos', t:'Hábitos', s:'Registro diário, histórico em lista e calendário'},
-    {k:'ajustes', t:'Ajustes', s:'Dias de treino, orçamento, palavras-chave e backup'}
+    {k:'saude', t:'Saúde', s:'Treinos com cargas, evolução dos exercícios e alimentação'},
+    {k:'invest', t:'Investimentos', s:'FIIs do mês, carteira, proventos e outros investimentos'},
+    {k:'livros', t:'Livros', s:'Lendo agora, meta do ano, notas e citações'},
+    {k:'wishlist', t:'Wishlist', s:'Desejos por prioridade, quanto já juntou e o que comprou'},
+    {k:'musica', t:'Música', s:'Álbuns ouvidos, lista para ouvir e artistas do ano'},
+    {k:'ajustes', t:'Ajustes', s:'Tamanho da tela, dias de treino, orçamento e backup'}
   ];
   return `<header class="top"><h1>Mais</h1></header>` + itens.map(i => `<button class="card meta" data-a="ir" data-k="${i.k}"><div class="row"><b>${i.t}</b><span class="mut">›</span></div><small>${i.s}</small></button>`).join('');
 }
 
-const ROTAS = {hoje: vHoje, financeiro: vFin, metas: vMetas, calendario: vCal, mais: vMais, habitos: vHabitos, faculdade: vFac, ajustes: vAjustes};
-const ABA_DE = {habitos: 'mais', metas: 'mais', ajustes: 'mais'};
+const ROTAS = {hoje: vHoje, financeiro: vFin, metas: vMetas, calendario: vCal, mais: vMais, habitos: vHabitos, faculdade: vFac, saude: vSaude, invest: vInvest, livros: vLivros, wishlist: vWish, musica: vMusica, ajustes: vAjustes};
+const ABA_DE = {habitos: 'mais', metas: 'mais', saude: 'mais', invest: 'mais', livros: 'mais', wishlist: 'mais', musica: 'mais', ajustes: 'mais'};
 
 function render() {
   const aba = ABA_DE[S.tab] || S.tab;

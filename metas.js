@@ -35,6 +35,7 @@ function detalheMeta(id) {
       return o.gasto
         ? `<div class="item"><div class="grow"><b>${dataCurta(l.data)} · ${DSEM[pd(l.data).getDay()]}</b><small>Pelo gasto ${esc(l.nome)} (${brl(l.valor)})${exc ? ' · ' + exc : ''}</small></div><button class="btn sec sm" data-gver="${esc(l.id)}">Ver gasto</button></div>`
         : `<div class="item"><div class="grow"><b>${dataCurta(l.data)} · ${DSEM[pd(l.data).getDay()]}</b><small>${esc(l.nota || '')}${exc ? (l.nota ? ' · ' : '') + exc : ''}</small></div><button class="btn del sm" data-ldel="${esc(l.id)}">Apagar</button></div>`; }).join('');
+  else if (m.fonte === 'fii') regs = comprasEntre(ini, fim).map(linhaCompra).join('');
   else regs = albunsEntre(ini, fim).sort((a,b) => b.data.localeCompare(a.data))
     .map(a => `<div class="item"><div class="grow"><b>${esc(a.nome)}</b><small>${dataCurta(a.data)} · ${esc(a.artista || '')} · nota ${a.nota}</small></div><button class="btn del sm" data-adel="${esc(a.id)}">Apagar</button></div>`).join('');
   abrir(`<h2>${esc(m.nome)}</h2><p class="mut">${nomeMes(ym)}</p><div style="margin:12px 0">${bar(r.pct, r.cor)}</div><p>${esc(r.txt)}</p>${m.desc ? `<small>${esc(m.desc)}</small>` : ''}
@@ -53,12 +54,12 @@ function metaAno(id) {
     return `<div class="item"><span class="dot c-${r.cor}"></span><div class="grow"><b>${MES[i]}</b><small>${esc(r.txt)}</small></div></div>`; }).join('')}</div>
     <div class="acoes"><button type="button" class="btn sec" id="ed">Editar meta</button><button type="button" class="btn" data-fechar>Fechar</button></div>`, el => el.querySelector('#ed').addEventListener('click', () => formMeta(m)));
 }
-function registrarMeta(m) { if (m.fonte === 'album') formAlbum(); else if (m.fonte === 'habito') formHabito(m.habito); }
+function registrarMeta(m) { if (m.fonte === 'album') formAlbum(); else if (m.fonte === 'habito') formHabito(m.habito); else if (m.fonte === 'fii') formCompras(); }
 
 function formMeta(m0) {
   const novo = !m0; const m = m0 || {nome:'', tipo:'limite', fonte:'gasto', categoria: categorias()[0]?.nome || '', habito:'academia', valor:'', periodo:'mes', contagem:'vezes', dias:[5], desc:''};
   const TIPOS = {limite:'Limite máximo', alvo:'Alvo mínimo', dias:'Só em certos dias'};
-  const FONTES = {gasto:'Gastos', habito:'Hábito', album:'Álbuns'};
+  const FONTES = {gasto:'Gastos', habito:'Hábito', album:'Álbuns', fii:'Cotas de FIIs'};
   const PER = {dia:'Por dia', semana:'Por semana', mes:'Por mês', bimestre:'A cada 2 meses'};
   abrir(`<h2>${novo ? 'Nova meta' : 'Editar meta'}</h2><form id="f" autocomplete="off">
     <label>Nome<input name="nome" required value="${esc(m.nome)}"></label>
@@ -78,19 +79,19 @@ function formMeta(m0) {
     const upd = () => { const fo = f.fonte.value, ti = f.tipo.value;
       el.querySelector('[data-f=gasto]').hidden = fo !== 'gasto'; el.querySelector('[data-f=habito]').hidden = fo !== 'habito';
       el.querySelector('[data-t=valor]').hidden = ti === 'dias'; el.querySelector('[data-t=dias]').hidden = ti !== 'dias';
-      el.querySelector('[data-t=periodo]').hidden = ti === 'dias' || fo === 'gasto';
+      el.querySelector('[data-t=periodo]').hidden = ti === 'dias' || fo === 'gasto' || fo === 'fii';
       el.querySelector('[data-t=contagem]').hidden = !(fo === 'habito' && ti !== 'dias' && f.periodo.value === 'mes');
-      el.querySelector('#lval').textContent = fo === 'gasto' ? 'Valor em R$' : 'Quantidade de vezes'; };
+      el.querySelector('#lval').textContent = fo === 'gasto' ? 'Valor em R$' : fo === 'fii' ? 'Cotas no mês (mínimo)' : 'Quantidade de vezes'; };
     f.addEventListener('change', upd); upd();
     el.querySelector('#apagar')?.addEventListener('click', () => { fechar(); acao('Meta apagada', () => METAS_PADRAO.some(p => p.id === m.id) ? put('metas', {...m, apagada: true}) : del('metas', m.id)); });
     f.addEventListener('submit', e => { e.preventDefault();
       const err = t => { const p = el.querySelector('#err'); p.textContent = t; p.hidden = false; };
       const ti = f.tipo.value, fo = f.fonte.value;
-      if (fo === 'gasto' && ti === 'dias') return err('Para gastos, use limite máximo ou alvo mínimo.');
+      if ((fo === 'gasto' || fo === 'fii') && ti === 'dias') return err('Para gastos e FIIs, use limite máximo ou alvo mínimo.');
       const valor = ti === 'dias' ? 0 : num(f.valor.value);
       if (ti !== 'dias' && (valor == null || valor < 0)) return err('Informe o valor ou a quantidade.');
       if (ti === 'dias' && !dias.size) return err('Escolha pelo menos um dia.');
-      const out = {...m, id: m.id || uid(), nome: f.nome.value.trim(), tipo: ti, fonte: fo, categoria: f.categoria.value, habito: f.habito.value, valor, periodo: fo === 'gasto' ? 'mes' : f.periodo.value, contagem: f.contagem.value, dias: [...dias].sort(), desc: f.desc.value.trim(), ordem: m.ordem ?? 100 + metas().length};
+      const out = {...m, id: m.id || uid(), nome: f.nome.value.trim(), tipo: ti, fonte: fo, categoria: f.categoria.value, habito: f.habito.value, valor, periodo: fo === 'gasto' || fo === 'fii' ? 'mes' : f.periodo.value, contagem: f.contagem.value, dias: [...dias].sort(), desc: f.desc.value.trim(), ordem: m.ordem ?? 100 + metas().length};
       fechar(); acao(novo ? 'Meta criada' : 'Meta salva', () => put('metas', out)); });
   });
 }

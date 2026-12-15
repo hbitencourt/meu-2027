@@ -39,9 +39,9 @@ function vFin() {
   return h;
 }
 
-function formGasto(g0) {
+function formGasto(g0, pre) {
   const novo = !g0;
-  const g = g0 || aplicarForma({nome:'', valor:'', categoria:'', data: S.mes === ymHoje() ? hoje() : S.mes + '-01', status:'pendente', comentario:'', excecao:false}, S.conta);
+  const g = g0 || aplicarForma({nome:'', valor:'', categoria:'', data: S.tab !== 'financeiro' || S.mes === ymHoje() ? hoje() : S.mes + '-01', status:'pendente', comentario:'', excecao:false, ...(pre || {})}, S.tab === 'financeiro' ? S.conta : 'salario');
   const cats = categorias().map(c => c.nome); if (g.categoria && !cats.includes(g.categoria)) cats.push(g.categoria);
   abrir(`<h2>${novo ? 'Novo gasto' : 'Editar gasto'}</h2>${g.parcela ? '<p class="mut">Parcela de uma compra parcelada. Para apagar todas, use Parcelas.</p>' : ''}${g.evento ? `<p class="mut">Gasto previsto do evento ${esc((D.eventos.get(g.evento) || {}).nome || '')}. Se você editar o evento, ele é atualizado.</p>` : ''}<form id="f" autocomplete="off">
     <label>Nome<input name="nome" required value="${esc(g.nome)}"></label>
