@@ -142,7 +142,7 @@ Object.assign(A, {
   ciclo(k) { formCiclo(k); },
   zerar() {
     const n = COLS.reduce((s, col) => s + D[col].size, 0);
-    confirmar('Apagar todos os dados?', `Isso apaga ${n} registros deste aparelho: gastos, cartões, eventos, matérias, metas editadas, treinos, investimentos, livros e todo o resto. O app volta a ficar como novo. Antes de apagar, ele guarda uma cópia em Ajustes > Cópias internas. Se quiser, salve um backup em arquivo primeiro.`, [
+    confirmar('Apagar todos os dados?', `Isso apaga ${n} registros deste aparelho: gastos, cartões, eventos, matérias, metas editadas, treinos, livros e todo o resto. O app volta a ficar como novo. Antes de apagar, ele guarda uma cópia em Ajustes > Cópias internas. Se quiser, salve um backup em arquivo primeiro.`, [
       {t: 'Cancelar', sec: true},
       {t: 'Salvar backup', sec: true, fn: () => fazerBackup(false)},
       {t: 'Apagar tudo', fn: () => apagarTudo()}

@@ -134,7 +134,7 @@ function formOrc(conta, padrao) {
 
 function formFixos() {
   const fx = fixos();
-  abrir(`<h2>Contas fixas</h2><p class="mut" style="font-size:14px">Lançadas sozinhas todo mês como pendentes. Mudanças valem para os meses que ainda não foram lançados; os lançamentos que já existem não mudam.</p>
+  abrir(`<h2>Contas fixas</h2><p class="mut" style="font-size:14px">Lançadas sozinhas todo mês como pendentes. Quando você muda uma conta fixa, os lançamentos dela que ainda estão pendentes, do mês atual em diante, mudam junto. Os que já foram pagos ficam como estão.</p>
     <div class="card" style="background:var(--bg);margin-top:12px">${fx.map(f => `<div class="item" data-fx="${esc(f.id)}" role="button" tabindex="0"><div class="grow"><b>${esc(f.nome)}${f.ativo === false ? ' (pausada)' : ''}</b><small>${esc(nomeForma(formaDe(f)))} · dia ${f.dia} · ${esc(f.categoria || '')}</small></div><b>${brl(f.valor)}</b></div>`).join('') || '<p class="vazio">Nenhuma conta fixa.</p>'}</div>
     <div class="acoes"><button type="button" class="btn sec" data-fechar>Fechar</button><button class="btn" id="add">Nova conta fixa</button></div>`, el => {
     el.querySelector('#add').addEventListener('click', () => formFixo());
@@ -155,13 +155,21 @@ function formFixo(f0) {
     <div class="acoes">${novo ? '' : '<button type="button" class="btn del" id="apagar">Apagar</button>'}<button type="button" class="btn sec" id="voltar">Voltar</button><button class="btn">Salvar</button></div></form>`, el => {
     const fm = el.querySelector('#f');
     el.querySelector('#voltar').addEventListener('click', formFixos);
-    el.querySelector('#apagar')?.addEventListener('click', () => { acao('Conta fixa apagada', () => FIXOS_PADRAO.some(p => p.id === f.id) ? put('fixos', {...f, apagada: true}) : del('fixos', f.id)); formFixos(); });
+    el.querySelector('#apagar')?.addEventListener('click', () => { acao('Conta fixa apagada', () => { FIXOS_PADRAO.some(p => p.id === f.id) ? put('fixos', {...f, apagada: true}) : del('fixos', f.id); atualizarLancFixo(f, true); }); formFixos(); });
     fm.addEventListener('submit', e => { e.preventDefault();
       const valor = num(fm.valor.value), dia = Math.round(+fm.dia.value);
       if (!valor || valor <= 0 || !(dia >= 1 && dia <= 31)) { const p = el.querySelector('#err'); p.textContent = 'Confira o valor e o dia (1 a 31).'; p.hidden = false; return; }
       const fo = fm.forma.value, pag = fo.startsWith('c:') ? {conta: 'cartao', cartao: fo.slice(2)} : {conta: fo, cartao: ''};
-      acao('Conta fixa salva', () => put('fixos', {...f, id: f.id || uid(), nome: fm.nome.value.trim(), valor, ...pag, dia, categoria: fm.categoria.value, ativo: fm.ativo.checked, desde: f.desde || ymRef(), ordem: f.ordem ?? 50 + fixos().length}));
-      gerarFixos(ymRef()); if (S.mes > ymRef()) gerarFixos(S.mes); render();
+      const out = {...f, id: f.id || uid(), nome: fm.nome.value.trim(), valor, ...pag, dia, categoria: fm.categoria.value, ativo: fm.ativo.checked, desde: f.desde || ymRef(), ordem: f.ordem ?? 50 + fixos().length};
+      const n0 = novo ? 0 : [...D.gastos.values()].filter(g => g.fixo === f.id && g.status === 'pendente' && g.id.slice(-7) >= ymRef()).length;
+      acao(novo ? 'Conta fixa criada' : n0 ? `Conta fixa salva. ${n0} ${n0 === 1 ? 'lançamento pendente atualizado' : 'lançamentos pendentes atualizados'}` : 'Conta fixa salva', () => {
+        put('fixos', out);
+        if (!novo) atualizarLancFixo(out, false);
+        // reativada: volta a lançar os meses que tinham sido tirados
+        if (!novo && f.ativo === false && out.ativo !== false) for (const ym of mesesAno().filter(x => x >= ymRef())) { const mk = D.geracoes.get(ym); if (mk && (mk.fixos || []).includes(out.id) && !D.gastos.has('fx_' + out.id + '_' + ym)) put('geracoes', {...mk, fixos: mk.fixos.filter(x => x !== out.id)}); }
+        const ate = [ymRef(), cicloHoje('salario'), cicloHoje('caju'), S.mes].sort().pop();
+        for (const ym of mesesAno()) if (ym >= ymRef() && ym <= ate) gerarFixos(ym);
+      });
       formFixos();
     });
   });
