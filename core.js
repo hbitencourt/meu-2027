@@ -1,6 +1,6 @@
 // Meu 2027: base (dados, armazenamento, utilidades)
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 2 (v2.0)';
+const VERSAO = 'Parte 2 (v2.1)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -8,7 +8,7 @@ const DSEM = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const CONTAS = {salario:'Salário', caju:'Caju'};
 const STATUS = {pendente:'Pendente', pago:'Pago', guardado:'Guardado'};
 const MOTIVOS = ['Aniversário','Show','Almoço sem marmita','Outro'];
-const COLS = ['gastos','orcamentos','fixos','categorias','parcelas','metas','habitos','habitosDef','albuns','config','geracoes','eventos','materias','avaliacoes','anotacoes'];
+const COLS = ['gastos','orcamentos','fixos','categorias','parcelas','metas','habitos','habitosDef','albuns','config','geracoes','eventos','materias','avaliacoes','anotacoes','cartoes','faturas','presencas','tarefas'];
 
 const CAT_PADRAO = ['Lazer','Necessidade','Parcela','Cartão','Presente','Alimentação','Café da manhã','Uber','Entretenimento','Assinatura','Guardar','Investimento','Compras online','Pokémon'].map((nome,i)=>({id:'c'+i,nome,ordem:i}));
 const FIXOS_PADRAO = [
@@ -202,7 +202,7 @@ function gerarFixos(ym) {
   for (const f of fixos()) {
     if (f.ativo === false || feitos.has(f.id) || (f.desde || ANO + '-01') > ym) continue;
     const id = 'fx_' + f.id + '_' + ym;
-    if (!D.gastos.has(id)) put('gastos', {id, nome:f.nome, valor:f.valor, conta:f.conta, categoria:f.categoria, data: ym + '-' + pad(Math.min(f.dia, diasNoMes(y, m))), status:'pendente', comentario:'Conta fixa', fixo:f.id, excecao:false});
+    if (!D.gastos.has(id)) put('gastos', aplicarForma({id, nome:f.nome, valor:f.valor, conta:f.conta, categoria:f.categoria, data: ym + '-' + pad(Math.min(f.dia, diasNoMes(y, m))), status:'pendente', comentario:'Conta fixa', fixo:f.id, excecao:false}, formaDe(f)));
     novos.push(f.id);
   }
   if (novos.length) put('geracoes', {id: ym, fixos: [...feitos, ...novos]});
@@ -214,6 +214,13 @@ async function aoIniciar() {
   if (!cfg().semeadoP2) {
     if (!D.eventos.has('ev_pit')) put('eventos', {id:'ev_pit', nome:'PAGAR O PIT 38 REAIS', inicio:'2027-01-07', hora:'', fim:'', horaFim:'', tipo:'Evento', local:'', valor:38, status:'A fazer'});
     put('config', {...cfg(), semeadoP2: true});
+  }
+  if (!cfg().semeadoP3) {
+    for (const e of [...D.eventos.values()]) if (Number(e.valor) > 0 && !(e.gastosPrev || []).length) {
+      const ev = {...e, gastosPrev: [{id: 'g1', desc: '', valor: Number(e.valor), forma: 'salario', categoria: e.id === 'ev_pit' ? 'Necessidade' : 'Lazer'}]};
+      put('eventos', ev); syncGastosEvento(ev);
+    }
+    put('config', {...cfg(), semeadoP3: true});
   }
   const ate = ymRef();
   for (const ym of mesesAno()) if (ym <= ate) gerarFixos(ym);
@@ -229,9 +236,17 @@ async function aoIniciar() {
 }
 
 /* ================= Consultas ================= */
-const gastosMes = (ym, conta) => [...D.gastos.values()].filter(g => g.data && g.data.slice(0,7) === ym && (!conta || g.conta === conta)).sort((a,b) => a.data.localeCompare(b.data) || String(a.nome).localeCompare(String(b.nome)));
+// gasto no cartão pertence ao mês da fatura; os outros, ao mês da data
+const mesDe = g => g.conta === 'cartao' && g.fatura ? g.fatura : String(g.data || '').slice(0,7);
+const gastosMes = (ym, conta) => [...D.gastos.values()].filter(g => g.data && mesDe(g) === ym && (!conta || formaDe(g) === conta)).sort((a,b) => a.data.localeCompare(b.data) || String(a.nome).localeCompare(String(b.nome)));
 function orc(ym) { const o = D.orcamentos.get(ym) || {}; const c = cfg(); return {salario: o.salario ?? c.orcSalario, caju: o.caju ?? c.orcCaju}; }
-function resumo(ym, conta) { const gs = gastosMes(ym, conta); const total = soma(gs); const pago = soma(gs.filter(g => g.status !== 'pendente')); const o = orc(ym)[conta]; return {o, total, pago, disp: Math.round((o - total)*100)/100}; }
+// faturas dos cartões entram no resumo da conta que paga o cartão
+function resumo(ym, conta) {
+  const gs = gastosMes(ym, conta); let total = soma(gs), pago = soma(gs.filter(g => g.status !== 'pendente'));
+  for (const c of cartoes().filter(c => (c.pagaCom || 'salario') === conta)) { const v = faturaTotal(c.id, ym); total += v; if (faturaPaga(c.id, ym)) pago += v; }
+  total = Math.round(total*100)/100; pago = Math.round(pago*100)/100;
+  const o = orc(ym)[conta]; return {o, total, pago, disp: Math.round((o - total)*100)/100};
+}
 const logs = (h, ini, fim, comExc) => [...D.habitos.values()].filter(l => l.habito === h && l.data >= ini && l.data <= fim && (comExc || !l.excecao));
 const albunsEntre = (ini, fim) => [...D.albuns.values()].filter(a => a.data >= ini && a.data <= fim);
 const logHoje = h => logs(h, hoje(), hoje(), true);
@@ -350,7 +365,7 @@ $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') fechar
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) fechar(); });
 const seg = (name, opts, val) => `<div class="seg" data-seg="${name}">${Object.entries(opts).map(([k,v]) => `<button type="button" data-v="${esc(k)}" class="${k === val ? 'on' : ''}">${esc(v)}</button>`).join('')}</div><input type="hidden" name="${name}" value="${esc(val)}">`;
 $('#sheetIn').addEventListener('click', e => {
-  const b = e.target.closest('.seg button'); if (!b) return;
+  const b = e.target.closest('.seg button, [data-pag] button'); if (!b) return;
   const s = b.parentElement; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   const inp = s.nextElementSibling; inp.value = b.dataset.v; inp.dispatchEvent(new Event('change', {bubbles:true}));
 });
@@ -394,3 +409,45 @@ function gradeMes(ym, acaoDia, cel) {
   return h + '</div>';
 }
 const voltarMais = () => `<button class="btn lnk" data-a="ir" data-k="mais" style="padding:0;min-height:36px">‹ Mais</button>`;
+
+/* ===== cartões de crédito e formas de pagamento ===== */
+const cartoes = () => [...D.cartoes.values()].sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+const nomeCartao = id => (D.cartoes.get(id) || {nome: 'Cartão'}).nome;
+const formaDe = g => g.conta === 'cartao' ? 'c:' + g.cartao : (g.conta || 'salario');
+const nomeForma = f => f && f.startsWith('c:') ? nomeCartao(f.slice(2)) : (CONTAS[f] || f);
+const opcoesPag = () => [['salario', 'Salário'], ['caju', 'Caju'], ...cartoes().map(c => ['c:' + c.id, c.nome])];
+function segPag(val, name) {
+  name = name || 'forma';
+  return `<div class="dias" data-pag="${name}">${opcoesPag().map(([k, t]) => `<button type="button" class="chip ${k === val ? 'on' : ''}" data-v="${esc(k)}">${esc(t)}</button>`).join('')}</div><input type="hidden" name="${name}" value="${esc(val)}">`;
+}
+// mês (AAAA-MM) da fatura em que entra uma compra feita na data
+function faturaDe(cid, data) {
+  const c = D.cartoes.get(cid); if (!c || !data) return String(data || '').slice(0, 7);
+  const [y, m, d] = data.split('-').map(Number);
+  const fech = Number(c.fechamento) || 1, venc = Number(c.vencimento) || 1;
+  let fy = y, fm = m; if (d >= Math.min(fech, diasNoMes(y, m))) { fm++; if (fm > 12) { fm = 1; fy++; } }
+  let vy = fy, vm = fm; if (venc <= fech) { vm++; if (vm > 12) { vm = 1; vy++; } }
+  return vy + '-' + pad(vm);
+}
+function aplicarForma(o, forma) {
+  const r = {...o};
+  if (forma && forma.startsWith('c:')) { r.conta = 'cartao'; r.cartao = forma.slice(2); r.fatura = faturaDe(r.cartao, r.data); }
+  else { r.conta = forma || 'salario'; delete r.cartao; delete r.fatura; }
+  return r;
+}
+function datasFatura(cid, ym) {
+  const c = D.cartoes.get(cid) || {}; const [y, m] = ym.split('-').map(Number);
+  const venc = Number(c.vencimento) || 1, fech = Number(c.fechamento) || 1;
+  const vence = ym + '-' + pad(Math.min(venc, diasNoMes(y, m)));
+  const ymF = venc > fech ? ym : ymMais(ym, -1); const [fy, fm] = ymF.split('-').map(Number);
+  return {vence, fecha: ymF + '-' + pad(Math.min(fech, diasNoMes(fy, fm)))};
+}
+const faturaTotal = (cid, ym) => soma([...D.gastos.values()].filter(g => g.conta === 'cartao' && g.cartao === cid && g.fatura === ym));
+const faturaPaga = (cid, ym) => !!(D.faturas.get(cid + '_' + ym) || {}).pago;
+function statusFatura(cid, ym) {
+  if (faturaPaga(cid, ym)) return {t: 'Paga', cls: 'pago'};
+  const {vence, fecha} = datasFatura(cid, ym), t = hoje();
+  if (t > vence) return {t: 'Atrasada', cls: 'atrasada'};
+  if (t >= fecha) return {t: 'Fechada', cls: 'pendente'};
+  return {t: 'Aberta', cls: 'guardado'};
+}
