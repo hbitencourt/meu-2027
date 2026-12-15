@@ -59,7 +59,7 @@ function registrarMeta(m) { if (m.fonte === 'album') formAlbum(); else if (m.fon
 function formMeta(m0) {
   const novo = !m0; const m = m0 || {nome:'', tipo:'limite', fonte:'gasto', categoria: categorias()[0]?.nome || '', habito:'academia', valor:'', periodo:'mes', contagem:'vezes', dias:[5], desc:''};
   const TIPOS = {limite:'Limite máximo', alvo:'Alvo mínimo', dias:'Só em certos dias'};
-  const FONTES = {gasto:'Gastos', habito:'Hábito', album:'Álbuns', fii:'Cotas de FIIs'};
+  const FONTES = {gasto:'Gastos', habito:'Hábito', album:'Álbuns'};
   const PER = {dia:'Por dia', semana:'Por semana', mes:'Por mês', bimestre:'A cada 2 meses'};
   abrir(`<h2>${novo ? 'Nova meta' : 'Editar meta'}</h2><form id="f" autocomplete="off">
     <label>Nome<input name="nome" required value="${esc(m.nome)}"></label>

@@ -1,6 +1,6 @@
 // Meu 2027: base (dados, armazenamento, utilidades)
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 3 (v3.3)';
+const VERSAO = 'Parte 3 (v3.4)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -207,6 +207,18 @@ function dataFixo(f, ym) {
   for (const om of [ymMais(ym, -1), ym, ymMais(ym, 1)]) { const [y, m] = om.split('-').map(Number); const x = om + '-' + pad(Math.min(f.dia, diasNoMes(y, m))); if (x >= p.ini && x <= p.fim) d = x; }
   return d || p.ini;
 }
+// leva a mudança de uma conta fixa para os lançamentos dela que ainda estão pendentes (do mês atual em diante)
+function atualizarLancFixo(f, apagar) {
+  const desde = ymRef();
+  for (const g of [...D.gastos.values()]) {
+    if (g.fixo !== f.id || g.status !== 'pendente' || !/^fx_.*_\d{4}-\d{2}$/.test(g.id)) continue;
+    const ym = g.id.slice(-7); if (ym < desde) continue;
+    if (apagar || f.ativo === false || (f.desde || ANO + '-01') > ym) { del('gastos', g.id); continue; }
+    const n = aplicarForma({...g, nome: f.nome, valor: f.valor, categoria: f.categoria, data: dataFixo(f, ym)}, formaDe(f));
+    if (n.conta !== 'cartao') n.mes = ym; else delete n.mes;
+    put('gastos', n);
+  }
+}
 function gerarFixos(ym0) {
   if (!iniciado) return;
   for (const ym of [ym0, ymMais(ym0, 1)]) {
@@ -244,6 +256,12 @@ async function aoIniciar() {
       if (f && g.status === 'pendente' && g.data === ym + '-' + pad(Math.min(f.dia, diasNoMes(y, m)))) o.data = dataFixo(f, ym);
       put('gastos', o); }
     put('config', {...cfg(), fixosCiclo: true});
+  }
+  // investimentos ficaram para outro ano: some a conta fixa, as metas de investir e de FIIs (os dados antigos ficam no backup)
+  if (!cfg().semInvest) {
+    const fi = fixos().find(x => x.id === 'f_invest'); if (fi) { put('fixos', {...fi, apagada: true}); atualizarLancFixo(fi, true); }
+    for (const m of metas()) if (m.id === 'm_investir' || m.fonte === 'fii') put('metas', {...m, apagada: true});
+    put('config', {...cfg(), semInvest: true});
   }
   if (!S.mesManual) S.mes = cicloHoje('salario');
   const ate = [ymRef(), cicloHoje('salario'), cicloHoje('caju')].sort().pop();
