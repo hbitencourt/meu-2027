@@ -14,11 +14,22 @@ function pendentesHoje() {
     it.push({k:'treino', titulo:'Treinar', sub:`${sem} de 4 treinos nesta semana`});
   if (!logHoje('agua').length) it.push({k:'agua', titulo:'Água 2,5 L', sub:'Meta diária'});
   if (!albunsEntre(t, t).length) { const sq = sequenciaAlbuns(); it.push({k:'album', titulo:'Álbum do dia', sub: sq ? `Sequência de ${sq} ${sq === 1 ? 'dia' : 'dias'}` : 'Ouça um álbum diferente e dê uma nota'}); }
+  [...D.materias.values()].filter(m => temAula(m, t) && !D.presencas.has(m.id + '_' + t)).sort((a, b) => String(a.horario || '99').localeCompare(String(b.horario || '99')))
+    .forEach(m => { const ead = m.modalidade === 'ead', fa = infoFaltas(m);
+      it.push({k:'aula:' + m.id, titulo:(ead ? 'Aula EAD: ' : 'Aula: ') + m.nome, sub:[m.horario, ead ? 'EAD' : 'Presencial', ead ? '' : fa.curto].filter(Boolean).join(' · '),
+        bts: ead ? [['Feito', 'pres:' + m.id + ':e']] : [['Fui', 'pres:' + m.id + ':p'], ['Faltei', 'pres:' + m.id + ':f']]}); });
   eventosNoDia(t).filter(e => e.status === 'A fazer' || e.status === 'Em andamento')
     .forEach(e => it.push({k:'ev:' + e.id, titulo:e.nome, sub:[e.hora, e.tipo, e.local].filter(Boolean).join(' · ') || 'Evento de hoje'}));
   [...D.avaliacoes.values()].filter(a => !a.feita && a.data >= t && a.data <= addDias(t, 3)).sort((a,b) => a.data.localeCompare(b.data))
     .forEach(a => { const dd = Math.round((pd(a.data) - pd(t)) / 864e5); it.push({k:'av:' + a.id, titulo:a.nome, sub:`${nomeMateria(a.materia)} · ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} · ${dataCurta(a.data)}`, tag: dd === 0 ? 'Avaliação hoje' : ''}); });
-  [...D.gastos.values()].filter(g => g.status === 'pendente' && g.data && g.data <= t).sort((a,b) => a.data.localeCompare(b.data))
+  [...D.tarefas.values()].filter(x => !x.feita && x.prazo && x.prazo <= addDias(t, 3)).sort((a, b) => a.prazo.localeCompare(b.prazo))
+    .forEach(x => { const dd = Math.round((pd(x.prazo) - pd(t)) / 864e5);
+      it.push({k:'tar:' + x.id, titulo:x.titulo, sub:['Tarefa', x.materia ? nomeMateria(x.materia) : '', dd < 0 ? 'era para ' + dataCurta(x.prazo) : dd === 0 ? 'prazo hoje' : dd === 1 ? 'prazo amanhã' : 'prazo em ' + dd + ' dias'].filter(Boolean).join(' · '), tag: dd < 0 ? 'Atrasada' : ''}); });
+  for (const c of cartoes()) for (const ym of [ymMais(t.slice(0, 7), -1), t.slice(0, 7)]) {
+    const v = faturaTotal(c.id, ym), dt = datasFatura(c.id, ym);
+    if (v > 0 && !faturaPaga(c.id, ym) && dt.vence <= t) it.push({k:'fat:' + c.id + '_' + ym, titulo:'Fatura ' + c.nome, sub:`${brl(v)} · ${dt.vence === t ? 'vence hoje' : 'venceu em ' + dataCurta(dt.vence)}`, tag: dt.vence < t ? 'Atrasada' : ''});
+  }
+  [...D.gastos.values()].filter(g => g.status === 'pendente' && g.conta !== 'cartao' && g.data && g.data <= t).sort((a,b) => a.data.localeCompare(b.data))
     .forEach(g => it.push({k:'conta:' + g.id, titulo:g.nome, sub:`${CONTAS[g.conta] || ''} · ${brl(g.valor)} · ${g.data === t ? 'vence hoje' : 'venceu em ' + dataCurta(g.data)}`, tag: g.data < t ? 'Atrasada' : ''}));
   return it;
 }
@@ -29,7 +40,10 @@ function feitosHoje() {
   albunsEntre(t, t).forEach(a => out.push({k:'alb:' + a.id, titulo:'Álbum: ' + a.nome, sub:`${a.artista || ''}${a.nota ? ' · nota ' + a.nota : ''}`}));
   [...D.eventos.values()].filter(e => e.feitoEm === t && e.status === 'Feito').forEach(e => out.push({k:'evf:' + e.id, titulo:'Evento: ' + e.nome, sub:'Feito'}));
   [...D.avaliacoes.values()].filter(a => a.feitaEm === t && a.feita).forEach(a => out.push({k:'avf:' + a.id, titulo:'Avaliação: ' + a.nome, sub: a.nota != null && a.nota !== '' ? `Nota ${numTxt(a.nota)} de ${numTxt(a.max)}` : 'Feita'}));
-  [...D.gastos.values()].filter(g => g.pagoEm === t && g.status !== 'pendente').forEach(g => out.push({k:'pag:' + g.id, titulo:'Pago: ' + g.nome, sub:`${CONTAS[g.conta] || ''} · ${brl(g.valor)}`}));
+  [...D.presencas.values()].filter(p => p.data === t).forEach(p => out.push({k:'prs:' + p.id, titulo:'Aula: ' + nomeMateria(p.materia), sub:{presente:'Presente', falta:'Falta', assistida:'Assistida'}[p.st] || ''}));
+  [...D.tarefas.values()].filter(x => x.feita && x.feitaEm === t).forEach(x => out.push({k:'tarf:' + x.id, titulo:'Tarefa: ' + x.titulo, sub:'Feita'}));
+  [...D.faturas.values()].filter(x => x.pago && x.pagoEm === t).forEach(x => out.push({k:'fatf:' + x.id, titulo:'Fatura ' + nomeCartao(x.cartao), sub:'Paga · ' + brl(faturaTotal(x.cartao, x.mes))}));
+  [...D.gastos.values()].filter(g => g.pagoEm === t && g.status !== 'pendente' && g.conta !== 'cartao').forEach(g => out.push({k:'pag:' + g.id, titulo:'Pago: ' + g.nome, sub:`${CONTAS[g.conta] || ''} · ${brl(g.valor)}`}));
   return out;
 }
 function vHoje() {
@@ -42,7 +56,7 @@ function vHoje() {
   if (ym !== ymHoje()) h += `<p class="mut" style="font-size:13px;margin-top:8px">Valores de ${nomeMes(ym)}.</p>`;
   h += bannerBackup();
   h += `<h3>Falta fazer</h3><div class="card">`;
-  h += it.length ? it.map(i => `<div class="item"><div class="grow"><b>${esc(i.titulo)}</b><small>${esc(i.sub)}${i.tag ? ` <span class="tag">${esc(i.tag)}</span>` : ''}</small></div><button class="btn sm" data-a="feito" data-k="${esc(i.k)}">Feito</button></div>`).join('') : `<p class="vazio">Tudo feito por hoje.</p>`;
+  h += it.length ? it.map(i => `<div class="item"><div class="grow"><b>${esc(i.titulo)}</b><small>${esc(i.sub)}${i.tag ? ` <span class="tag">${esc(i.tag)}</span>` : ''}</small></div>${i.bts ? `<div class="bts">${i.bts.map(([tx, k], j) => `<button class="btn sm ${j ? 'sec' : ''}" data-a="feito" data-k="${esc(k)}">${tx}</button>`).join('')}</div>` : `<button class="btn sm" data-a="feito" data-k="${esc(i.k)}">Feito</button>`}</div>`).join('') : `<p class="vazio">Tudo feito por hoje.</p>`;
   h += `</div>`;
   if (fe.length) {
     h += `<h3><button class="btn lnk" data-a="verFeitos" style="padding:0">${S.verFeitos ? 'Esconder' : 'Ver'} o que já foi feito hoje (${fe.length})</button></h3>`;
@@ -99,6 +113,10 @@ Object.assign(A, {
     if (k.startsWith('conta:')) { const g = D.gastos.get(k.slice(6)); if (g) acao('Marcado como pago', () => put('gastos', {...g, status: 'pago', pagoEm: hoje()})); }
     if (k.startsWith('ev:')) { const e = D.eventos.get(k.slice(3)); if (e) acao('Evento feito', () => put('eventos', {...e, status: 'Feito', feitoEm: hoje(), statusAntes: e.status})); }
     if (k.startsWith('av:')) { const a = D.avaliacoes.get(k.slice(3)); if (a) formAvaliacaoFeita(a); }
+    if (k.startsWith('tar:')) { const x = D.tarefas.get(k.slice(4)); if (x) acao('Tarefa concluída', () => put('tarefas', {...x, feita: true, feitaEm: hoje()})); }
+    if (k.startsWith('fat:')) A.fatpaga(k.slice(4));
+    if (k.startsWith('pres:')) { const [, mid, s] = k.split(':'); const st = {p: 'presente', f: 'falta', e: 'assistida'}[s];
+      acao(st === 'falta' ? 'Falta registrada' : st === 'presente' ? 'Presença registrada' : 'Aula registrada', () => put('presencas', {id: mid + '_' + hoje(), materia: mid, data: hoje(), st})); }
   },
   desfazer(k) {
     const i = k.indexOf(':'), t = k.slice(0, i), id = k.slice(i + 1);
@@ -106,6 +124,9 @@ Object.assign(A, {
     if (t === 'alb') acao('Álbum removido', () => del('albuns', id));
     if (t === 'pag') { const g = D.gastos.get(id); if (g) acao('Voltou para pendente', () => { const o = {...g, status: 'pendente'}; delete o.pagoEm; put('gastos', o); }); }
     if (t === 'evf') { const e = D.eventos.get(id); if (e) acao('Evento voltou para a lista', () => { const o = {...e, status: e.statusAntes || 'A fazer'}; delete o.feitoEm; delete o.statusAntes; put('eventos', o); }); }
+    if (t === 'prs') acao('Registro da aula removido', () => del('presencas', id));
+    if (t === 'tarf') { const x = D.tarefas.get(id); if (x) acao('Tarefa voltou para a lista', () => { const o = {...x, feita: false}; delete o.feitaEm; put('tarefas', o); }); }
+    if (t === 'fatf') A.fatpaga(id);
     if (t === 'avf') { const a = D.avaliacoes.get(id); if (a) acao('Avaliação voltou para a lista', () => { const o = {...a, feita: false}; delete o.feitaEm; put('avaliacoes', o); }); }
   },
   verFeitos() { S.verFeitos = !S.verFeitos; render(); }
