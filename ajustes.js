@@ -18,6 +18,7 @@ function vAjustes() {
     <small style="margin-top:10px">Toda semana o app gera uma cópia e avisa na tela Hoje para você salvar o arquivo. Guarde os arquivos no Google Drive.</small>
     <div class="row" style="margin-top:8px"><small>Cópias internas automáticas</small><button class="btn lnk sm" data-a="copias">Ver</button></div></div>`;
   h += `<div class="card"><b>Armazenamento</b><small style="margin-top:4px">Onde: ${esc(ondeTxt)}</small><small>Armazenamento permanente: ${esc(persTxt)}</small><small>Registros guardados: ${n}</small>${modo === 'local' && persistStatus === 'negado' ? '<div style="margin-top:8px"><button class="btn sec sm" data-a="persist">Pedir de novo</button></div>' : ''}</div>`;
+  h += `<div class="card"><b>Começar do zero</b><small>Apaga todos os lançamentos, registros, cartões, matérias e ajustes deste aparelho e deixa o app como novo. Antes de apagar, o app guarda uma cópia interna.</small><div style="margin-top:8px"><button class="btn sec sm" data-a="zerar" style="color:var(--bad)">Apagar todos os dados</button></div></div>`;
   if (instalarEvt) h += `<div class="card"><b>Instalar</b><small>Coloca o app na tela inicial, em tela cheia.</small><div style="margin-top:8px"><button class="btn sm" data-a="instalar">Instalar app</button></div></div>`;
   h += `</div>`;
   return h;
@@ -102,9 +103,26 @@ async function importar(obj, substituir) {
   render(); toast(`${n} registros importados. Aguarde o fim do Salvando…`);
 }
 
+async function apagarTudo() {
+  await guardarCopiaInterna(montarBackup());
+  gravando = null;
+  COLS.forEach(c => [...D[c].keys()].forEach(id => del(c, id)));
+  render(); toast('Apagando…');
+  for (let i = 0; i < 150 && pendentes.size; i++) await sleep(100);
+  lsSet('meu2027_copia', String(Date.now()));
+  location.reload();
+}
 const escalaAtual = () => Math.round((parseFloat(lsGet('meu2027_escala')) || 1) * 100);
 Object.assign(A, {
   escala(k) { const n = +k === 0 ? 100 : Math.min(150, Math.max(75, escalaAtual() + +k)); lsSet('meu2027_escala', String(n / 100)); if (window.ajustarZoom) window.ajustarZoom(); render(); },
+  zerar() {
+    const n = COLS.reduce((s, col) => s + D[col].size, 0);
+    confirmar('Apagar todos os dados?', `Isso apaga ${n} registros deste aparelho: gastos, cartões, eventos, matérias, metas editadas, treinos, investimentos, livros e todo o resto. O app volta a ficar como novo. Antes de apagar, ele guarda uma cópia em Ajustes > Cópias internas. Se quiser, salve um backup em arquivo primeiro.`, [
+      {t: 'Cancelar', sec: true},
+      {t: 'Salvar backup', sec: true, fn: () => fazerBackup(false)},
+      {t: 'Apagar tudo', fn: () => apagarTudo()}
+    ]);
+  },
   palavras() { formPalavras(); },
   dtreino(k) { const c = cfg(); const d = new Set(c.diasTreino || []); const i = +k; d.has(i) ? d.delete(i) : d.add(i); put('config', {...c, diasTreino: [...d].sort()}); render(); },
   backup() { fazerBackup(false); },

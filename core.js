@@ -1,6 +1,6 @@
 // Meu 2027: base (dados, armazenamento, utilidades)
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 3 (v3.0)';
+const VERSAO = 'Parte 3 (v3.1)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -64,9 +64,8 @@ const nomeMes = ym => MES[+ym.slice(5,7)-1] + ' de ' + ym.slice(0,4);
 const ymHoje = () => hoje().slice(0,7);
 const ymRef = () => { const y = ymHoje(); return y < ANO+'-01' ? ANO+'-01' : y; };
 const mesesAno = () => MESC.map((_,i)=>ANO+'-'+pad(i+1));
-// antes de 2027 começar, o mês atual também aparece (para testar e já ir usando)
-const mesesTela = () => (ymHoje() < ANO+'-01' ? [ymHoje()] : []).concat(mesesAno());
-const ymTela = () => mesesTela().includes(ymHoje()) ? ymHoje() : ymRef();
+const mesesTela = () => mesesAno();
+const ymTela = () => ymRef();
 const lsGet = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
 const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
 
