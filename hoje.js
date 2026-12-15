@@ -1,6 +1,7 @@
 // Meu 2027: tela Hoje
-function cartaoConta(nome, r) {
-  return `<div class="card"><small>${nome} · pode gastar</small><b class="big ${r.disp < 0 ? 'neg' : ''}">${brl(r.disp)}</b>${bar(r.o ? r.total / r.o : 0, corLimite(r.total, r.o))}<small style="margin-top:6px">${brl(r.total)} de ${brl(r.o)}</small></div>`;
+function cartaoConta(nome, conta) {
+  const ym = cicloHoje(conta), r = resumo(ym, conta);
+  return `<div class="card"><small>${nome} · pode gastar</small><b class="big ${r.disp < 0 ? 'neg' : ''}">${brl(r.disp)}</b>${bar(r.o ? r.total / r.o : 0, corLimite(r.total, r.o))}<small style="margin-top:6px">${brl(r.total)} de ${brl(r.o)}</small><small>Orçamento de ${MES[+ym.slice(5) - 1].toLowerCase()}</small></div>`;
 }
 function bannerBackup() {
   const c = cfg(); const dias = c.ultimoBackup ? Math.floor((Date.now() - c.ultimoBackup) / 864e5) : null;
@@ -48,13 +49,12 @@ function feitosHoje() {
   return out;
 }
 function vHoje() {
-  const t = hoje(), ym = ymTela(), sem = treinosSemana(t);
+  const t = hoje(), sem = treinosSemana(t);
   const it = pendentesHoje(), fe = feitosHoje();
   let h = `<header class="top"><p class="mut">${esc(dataLonga(t))}</p><h1>Hoje</h1></header>`;
   if (aviso) h += `<div class="banner"><span>${esc(aviso)}</span></div>`;
-  h += `<section class="grid2">${cartaoConta('Salário', resumo(ym, 'salario'))}${cartaoConta('Caju', resumo(ym, 'caju'))}
+  h += `<section class="grid2">${cartaoConta('Salário', 'salario')}${cartaoConta('Caju', 'caju')}
     <div class="card span2"><div class="row"><small>Academia nesta semana</small><b>${sem} de 4</b></div><div style="margin-top:8px">${bar(sem/4, sem >= 4 ? 'ok' : 'rose')}</div></div></section>`;
-  if (ym !== ymHoje()) h += `<p class="mut" style="font-size:13px;margin-top:8px">Valores de ${nomeMes(ym)}.</p>`;
   h += bannerBackup();
   h += `<h3>Falta fazer</h3><div class="card">`;
   h += it.length ? it.map(i => `<div class="item"><div class="grow"><b>${esc(i.titulo)}</b><small>${esc(i.sub)}${i.tag ? ` <span class="tag">${esc(i.tag)}</span>` : ''}</small></div>${i.bts ? `<div class="bts">${i.bts.map(([tx, k], j) => `<button class="btn sm ${j ? 'sec' : ''}" data-a="feito" data-k="${esc(k)}">${tx}</button>`).join('')}</div>` : `<button class="btn sm" data-a="feito" data-k="${esc(i.k)}">Feito</button>`}</div>`).join('') : `<p class="vazio">Tudo feito por hoje.</p>`;

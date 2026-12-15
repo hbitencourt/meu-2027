@@ -28,7 +28,7 @@ function detalheMeta(id) {
   const ym = S.mmes; const r = avaliar(m, ym); const [y, mo] = ym.split('-').map(Number);
   const ini = ym + '-01', fim = ym + '-' + pad(diasNoMes(y, mo));
   let regs = '';
-  if (m.fonte === 'gasto') regs = [...D.gastos.values()].filter(g => g.categoria === m.categoria && g.data >= ini && g.data <= fim).sort((a,b) => a.data.localeCompare(b.data))
+  if (m.fonte === 'gasto') regs = [...D.gastos.values()].filter(g => g.categoria === m.categoria && mesDe(g) === ym).sort((a,b) => a.data.localeCompare(b.data))
     .map(g => `<div class="item"><div class="grow"><b>${esc(g.nome)}</b><small>${dataCurta(g.data)} · ${STATUS[g.status] || ''}${g.excecao ? ' · exceção: ' + esc(g.motivo) + (g.motivoTxt ? ', ' + esc(g.motivoTxt) : '') : ''}</small></div><b>${brl(g.valor)}</b></div>`).join('');
   else if (m.fonte === 'habito') regs = ocorrencias(m.habito, ini, fim, true).sort((a,b) => b.data.localeCompare(a.data))
     .map(o => { const l = o.log || o.gasto; const exc = l.excecao ? 'exceção: ' + esc(l.motivo) + (l.motivoTxt ? ', ' + esc(l.motivoTxt) : '') : '';

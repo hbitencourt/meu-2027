@@ -9,6 +9,8 @@ function vAjustes() {
   const tam = escalaAtual();
   h += `<div class="card"><div class="row"><b>Tamanho da tela</b><b>${tam}%</b></div><small>Aumenta ou diminui tudo no app: letras, botões e cartões. Vale só para este aparelho.</small>
     <div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn sec sm" data-a="escala" data-k="-5" ${tam <= 75 ? 'disabled' : ''} aria-label="Diminuir">A−</button><button class="btn sec sm" data-a="escala" data-k="5" ${tam >= 150 ? 'disabled' : ''} aria-label="Aumentar">A+</button>${tam !== 100 ? '<button class="btn lnk sm" data-a="escala" data-k="0">Voltar para 100%</button>' : ''}</div></div>`;
+  h += `<div class="card"><b>Quando o dinheiro cai</b><small>Cada gasto conta no orçamento do mês que aquele dinheiro paga. Se o dinheiro cai depois do dia 15, ele paga o mês seguinte: o que você gasta depois do Caju cair em janeiro sai do orçamento de fevereiro.</small>
+    ${['salario', 'caju'].map(c => { const ym = cicloHoje(c), p = periodo(c, ym); return `<div class="item" data-a="ciclo" data-k="${c}" role="button" tabindex="0"><div class="grow"><b>${CONTAS[c]}</b><small>${esc(textoCiclo(ciclos()[c]))}</small><small>Orçamento de ${MES[+ym.slice(5) - 1].toLowerCase()}: de ${dataCurta(p.ini)} a ${dataCurta(p.fim)}</small></div><span class="mut">›</span></div>`; }).join('')}</div>`;
   h += `<div class="card"><b>Dias de treino</b><small>O item Treinar aparece nesses dias e também em qualquer dia enquanto a semana não tiver 4 treinos.</small><div class="dias">${DSEM.map((d,i) => `<button class="chip ${(c.diasTreino || []).includes(i) ? 'on' : ''}" data-a="dtreino" data-k="${i}">${d}</button>`).join('')}</div></div>`;
   h += `<div class="card"><div class="row"><b>Orçamento padrão</b><button class="btn lnk sm" data-a="orcPadrao">Editar</button></div><small>Salário ${brl(c.orcSalario)} · Caju ${brl(c.orcCaju)}. Vale para os meses sem orçamento próprio.</small></div>`;
   h += `<div class="card"><div class="row"><b>Gastos que contam como hábito</b><button class="btn lnk sm" data-a="palavras">Editar</button></div><small>Um gasto cujo nome, categoria ou comentário tenha uma dessas palavras conta na meta do hábito, sem precisar registrar de novo.</small>${habitosDef().filter(x => (x.palavras || []).length).map(x => `<small style="margin-top:6px;color:var(--ink)">${esc(x.nome)}: <span class="mut">${esc(x.palavras.join(', '))}</span></small>`).join('')}</div>`;
@@ -103,6 +105,28 @@ async function importar(obj, substituir) {
   render(); toast(`${n} registros importados. Aguarde o fim do Salvando…`);
 }
 
+function formCiclo(conta) {
+  const r0 = ciclos()[conta];
+  abrir(`<h2>Quando o ${CONTAS[conta]} cai</h2><form id="f">
+    <label>Regra<select name="tipo"><option value="ultimoUtil">Último dia útil do mês (ou dias úteis antes dele)</option><option value="diaUtil">Um dia útil do começo do mês (ex.: 5º dia útil)</option><option value="diaFixo">Dia fixo do mês</option><option value="calendario">Sem ciclo (mês do calendário)</option></select></label>
+    <label id="ln"><span id="lnt"></span><input name="n" type="number" inputmode="numeric" min="0" max="31"></label>
+    <h3>Como fica</h3><div class="card" id="prev" style="background:var(--bg)"></div>
+    <small style="margin-top:8px">Fins de semana e feriados nacionais (inclusive carnaval, sexta-feira santa e Corpus Christi) não contam como dia útil. Se o dia cair num deles, o dinheiro cai no dia útil anterior.</small>
+    <p class="aviso" id="err" hidden></p>
+    <div class="acoes"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn">Salvar</button></div></form>`, el => {
+    const f = el.querySelector('#f'); f.tipo.value = r0.tipo; f.n.value = r0.n ?? 0;
+    const regra = () => ({tipo: f.tipo.value, n: Math.round(+f.n.value || 0)});
+    const upd = () => { const t = f.tipo.value; el.querySelector('#ln').hidden = t === 'calendario';
+      el.querySelector('#lnt').textContent = t === 'ultimoUtil' ? 'Quantos dias úteis antes do último dia útil (0 = no próprio último dia útil)' : t === 'diaUtil' ? 'Qual dia útil (ex.: 5)' : 'Dia do mês';
+      const r = regra(), ini = cicloHoje(conta);
+      el.querySelector('#prev').innerHTML = [0, 1, 2].map(i => { const ym = ymMais(ini, i), p = periodo(conta, ym, r), pg = pagamento(conta, ym, r);
+        return `<div class="item"><div class="grow"><b>${MES[+ym.slice(5) - 1]}</b><small>${r.tipo === 'calendario' ? '' : 'Cai em ' + dataCurta(+pg.slice(8) > 15 ? p.ini : pg) + ' · '}gastos de ${dataCurta(p.ini)} a ${dataCurta(p.fim)}</small></div></div>`; }).join(''); };
+    f.addEventListener('change', upd); f.addEventListener('input', upd); upd();
+    f.addEventListener('submit', e => { e.preventDefault(); const r = regra();
+      if (r.tipo !== 'calendario' && (r.n < 0 || r.n > 31 || (r.tipo !== 'ultimoUtil' && r.n < 1))) { const p = el.querySelector('#err'); p.textContent = 'Confira o número.'; p.hidden = false; return; }
+      fechar(); acao('Regra salva', () => put('config', {...cfg(), ciclos: {...(cfg().ciclos || {}), [conta]: r}})); S.mes = cicloHoje('salario'); gerarFixos(S.mes); render(); });
+  });
+}
 async function apagarTudo() {
   await guardarCopiaInterna(montarBackup());
   gravando = null;
@@ -115,6 +139,7 @@ async function apagarTudo() {
 const escalaAtual = () => Math.round((parseFloat(lsGet('meu2027_escala')) || 1) * 100);
 Object.assign(A, {
   escala(k) { const n = +k === 0 ? 100 : Math.min(150, Math.max(75, escalaAtual() + +k)); lsSet('meu2027_escala', String(n / 100)); if (window.ajustarZoom) window.ajustarZoom(); render(); },
+  ciclo(k) { formCiclo(k); },
   zerar() {
     const n = COLS.reduce((s, col) => s + D[col].size, 0);
     confirmar('Apagar todos os dados?', `Isso apaga ${n} registros deste aparelho: gastos, cartões, eventos, matérias, metas editadas, treinos, investimentos, livros e todo o resto. O app volta a ficar como novo. Antes de apagar, ele guarda uma cópia em Ajustes > Cópias internas. Se quiser, salve um backup em arquivo primeiro.`, [

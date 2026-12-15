@@ -1,6 +1,6 @@
 // Meu 2027: base (dados, armazenamento, utilidades)
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 3 (v3.1)';
+const VERSAO = 'Parte 3 (v3.2)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -64,6 +64,7 @@ const nomeMes = ym => MES[+ym.slice(5,7)-1] + ' de ' + ym.slice(0,4);
 const ymHoje = () => hoje().slice(0,7);
 const ymRef = () => { const y = ymHoje(); return y < ANO+'-01' ? ANO+'-01' : y; };
 const mesesAno = () => MESC.map((_,i)=>ANO+'-'+pad(i+1));
+const ymMais = (ym, k) => addMeses(ym + '-01', k).slice(0, 7);
 const mesesTela = () => mesesAno();
 const ymTela = () => ymRef();
 const lsGet = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
@@ -204,7 +205,7 @@ function gerarFixos(ym) {
   for (const f of fixos()) {
     if (f.ativo === false || feitos.has(f.id) || (f.desde || ANO + '-01') > ym) continue;
     const id = 'fx_' + f.id + '_' + ym;
-    if (!D.gastos.has(id)) put('gastos', aplicarForma({id, nome:f.nome, valor:f.valor, conta:f.conta, categoria:f.categoria, data: ym + '-' + pad(Math.min(f.dia, diasNoMes(y, m))), status:'pendente', comentario:'Conta fixa', fixo:f.id, excecao:false}, formaDe(f)));
+    if (!D.gastos.has(id)) put('gastos', aplicarForma({id, nome:f.nome, valor:f.valor, conta:f.conta, categoria:f.categoria, data: ym + '-' + pad(Math.min(f.dia, diasNoMes(y, m))), status:'pendente', comentario:'Conta fixa', fixo:f.id, mes: ym, excecao:false}, formaDe(f)));
     novos.push(f.id);
   }
   if (novos.length) put('geracoes', {id: ym, fixos: [...feitos, ...novos]});
@@ -224,7 +225,9 @@ async function aoIniciar() {
     }
     put('config', {...cfg(), semeadoP3: true});
   }
-  const ate = ymRef();
+  for (const g of [...D.gastos.values()]) if (g.fixo && !g.mes && /_\d{4}-\d{2}$/.test(g.id)) put('gastos', {...g, mes: g.id.slice(-7)});
+  if (!S.mesManual) S.mes = cicloHoje('salario');
+  const ate = [ymRef(), cicloHoje('salario'), cicloHoje('caju')].sort().pop();
   for (const ym of mesesAno()) if (ym <= ate) gerarFixos(ym);
   gerarFixos(S.mes);
   // cópia automática semanal (gera o arquivo e avisa)
@@ -237,15 +240,71 @@ async function aoIniciar() {
   render();
 }
 
+/* ===== ciclos: quando o dinheiro de cada conta cai ===== */
+const CICLOS_PADRAO = {salario: {tipo: 'ultimoUtil', n: 0}, caju: {tipo: 'ultimoUtil', n: 2}};
+const ciclos = () => ({...CICLOS_PADRAO, ...(cfg().ciclos || {})});
+function pascoa(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), x = h + l - 7 * m + 114; return y + '-' + pad(Math.floor(x / 31)) + '-' + pad(x % 31 + 1); }
+const _fer = {};
+// feriados nacionais e bancários (carnaval, sexta-feira santa e Corpus Christi)
+function feriados(y) { if (_fer[y]) return _fer[y]; const s = new Set(['01-01','04-21','05-01','09-07','10-12','11-02','11-15','11-20','12-25'].map(x => y + '-' + x)); const p = pascoa(y); [-48, -47, -2, 60].forEach(k => s.add(addDias(p, k))); return _fer[y] = s; }
+const diaUtil = d => { const w = pd(d).getDay(); return w !== 0 && w !== 6 && !feriados(+d.slice(0, 4)).has(d); };
+const _pg = new Map();
+// data em que o dinheiro cai no mês ym (null = conta sem ciclo, usa o mês do calendário)
+function pagamento(conta, ym, r) {
+  r = r || ciclos()[conta] || {tipo: 'calendario'};
+  const k = JSON.stringify(r) + ym; if (_pg.has(k)) return _pg.get(k);
+  const [y, m] = ym.split('-').map(Number); let d = null; const n = Math.max(0, Math.round(+r.n || 0));
+  const voltaUtil = x => { while (!diaUtil(x)) x = addDias(x, -1); return x; };
+  if (r.tipo === 'ultimoUtil') { d = voltaUtil(ym + '-' + pad(diasNoMes(y, m))); for (let i = 0; i < n; i++) d = voltaUtil(addDias(d, -1)); }
+  else if (r.tipo === 'diaUtil') { d = ym + '-01'; let c = 0; while (true) { if (diaUtil(d) && ++c >= Math.max(1, n)) break; d = addDias(d, 1); } }
+  else if (r.tipo === 'diaFixo') d = voltaUtil(ym + '-' + pad(Math.min(Math.max(1, n), diasNoMes(y, m))));
+  _pg.set(k, d); return d;
+}
+// mês do orçamento em que cai um gasto feito na data: dinheiro que cai depois do dia 15 paga o mês seguinte
+function cicloDe(conta, data, r) {
+  if (!data) return ''; const ym = data.slice(0, 7), p = pagamento(conta, ym, r);
+  if (!p) return ym;
+  if (+p.slice(8) > 15) return data >= p ? ymMais(ym, 1) : ym;
+  return data >= p ? ym : ymMais(ym, -1);
+}
+function periodo(conta, ym, r) {
+  const p = pagamento(conta, ym, r);
+  if (!p) return {ini: ym + '-01', fim: fimDoMes(ym)};
+  if (+p.slice(8) > 15) return {ini: pagamento(conta, ymMais(ym, -1), r), fim: addDias(p, -1)};
+  return {ini: p, fim: addDias(pagamento(conta, ymMais(ym, 1), r), -1)};
+}
+function textoCiclo(r) {
+  const n = Math.round(+r.n || 0);
+  if (r.tipo === 'ultimoUtil') return n ? `${n} ${n === 1 ? 'dia útil' : 'dias úteis'} antes do último dia útil` : 'Último dia útil do mês';
+  if (r.tipo === 'diaUtil') return `${Math.max(1, n)}º dia útil do mês`;
+  if (r.tipo === 'diaFixo') return `Todo dia ${Math.max(1, n)}`;
+  return 'Sem ciclo (mês do calendário)';
+}
+const fimDoMes = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + pad(diasNoMes(y, m)); };
+const clampAno = ym => ym < ANO + '-01' ? ANO + '-01' : ym > ANO + '-12' ? ANO + '-12' : ym;
+const cicloHoje = conta => clampAno(cicloDe(conta, hoje()));
+
 /* ================= Consultas ================= */
-// gasto no cartão pertence ao mês da fatura; os outros, ao mês da data
-const mesDe = g => g.conta === 'cartao' && g.fatura ? g.fatura : String(g.data || '').slice(0,7);
+// gasto no cartão conta no mês em que a fatura vence (pelo ciclo da conta que paga); os outros, pelo ciclo da conta
+const mesDe = g => {
+  if (g.conta === 'cartao' && g.fatura) { const c = D.cartoes.get(g.cartao); return c ? cicloDe(c.pagaCom || 'salario', datasFatura(g.cartao, g.fatura).vence) : g.fatura; }
+  return g.mes || cicloDe(g.conta || 'salario', String(g.data || ''));
+};
+// faturas dos cartões pagos pela conta que vencem dentro do ciclo do mês
+function faturasNoCiclo(conta, ym) {
+  const out = [];
+  for (const c of cartoes().filter(c => (c.pagaCom || 'salario') === conta)) for (const f of [ymMais(ym, -1), ym, ymMais(ym, 1)]) {
+    if (cicloDe(conta, datasFatura(c.id, f).vence) !== ym) continue;
+    const v = faturaTotal(c.id, f); if (v > 0) out.push({c, f, v});
+  }
+  return out;
+}
 const gastosMes = (ym, conta) => [...D.gastos.values()].filter(g => g.data && mesDe(g) === ym && (!conta || formaDe(g) === conta)).sort((a,b) => a.data.localeCompare(b.data) || String(a.nome).localeCompare(String(b.nome)));
 function orc(ym) { const o = D.orcamentos.get(ym) || {}; const c = cfg(); return {salario: o.salario ?? c.orcSalario, caju: o.caju ?? c.orcCaju}; }
 // faturas dos cartões entram no resumo da conta que paga o cartão
 function resumo(ym, conta) {
   const gs = gastosMes(ym, conta); let total = soma(gs), pago = soma(gs.filter(g => g.status !== 'pendente'));
-  for (const c of cartoes().filter(c => (c.pagaCom || 'salario') === conta)) { const v = faturaTotal(c.id, ym); total += v; if (faturaPaga(c.id, ym)) pago += v; }
+  for (const {c, f, v} of faturasNoCiclo(conta, ym)) { total += v; if (faturaPaga(c.id, f)) pago += v; }
   total = Math.round(total*100)/100; pago = Math.round(pago*100)/100;
   const o = orc(ym)[conta]; return {o, total, pago, disp: Math.round((o - total)*100)/100};
 }
@@ -294,7 +353,7 @@ function avaliarMes(m, ym) {
   const alvo = (v, total, fmt) => ({cor: v >= total ? 'ok' : fechado ? 'bad' : 'rose', pct: total ? v/total : 1, txt: fmt});
   const limite = (v, max, fmt) => ({cor: corLimite(v, max), pct: max ? v/max : (v ? 1 : 0), txt: fmt});
   if (m.fonte === 'gasto') {
-    const gs = [...D.gastos.values()].filter(g => g.categoria === m.categoria && !g.excecao && g.data >= ini && g.data <= fim && (m.tipo !== 'alvo' || g.status !== 'pendente'));
+    const gs = [...D.gastos.values()].filter(g => g.categoria === m.categoria && !g.excecao && mesDe(g) === ym && (m.tipo !== 'alvo' || g.status !== 'pendente'));
     const v = soma(gs);
     return m.tipo === 'alvo' ? alvo(v, m.valor, brl(v) + ' de ' + brl(m.valor)) : limite(v, m.valor, brl(v) + ' de ' + brl(m.valor));
   }
@@ -344,13 +403,13 @@ function avaliarMes(m, ym) {
 }
 function excecoesMeta(m, ym) {
   const [y, mo] = ym.split('-').map(Number); const ini = ym + '-01', fim = ym + '-' + pad(diasNoMes(y, mo));
-  if (m.fonte === 'gasto') return [...D.gastos.values()].filter(g => g.categoria === m.categoria && g.excecao && g.data >= ini && g.data <= fim).length;
+  if (m.fonte === 'gasto') return [...D.gastos.values()].filter(g => g.categoria === m.categoria && g.excecao && mesDe(g) === ym).length;
   if (m.fonte === 'habito') return ocorrencias(m.habito, ini, fim, true).filter(o => o.excecao).length;
   return 0;
 }
 
 /* ================= Estado de tela ================= */
-const S = {tab:'hoje', mes: ymTela(), conta:'salario', fat:{}, mvis:'mes', mmes: ymTela(), verFeitos:false, hab:'todos', hvis:'lista', hmes: ymHoje(), cmes: ymHoje(), cdia: hoje(), fvis:'materias', fsem:'todos', ftag:'todas'};
+const S = {tab:'hoje', mes: cicloHoje('salario'), conta:'salario', fat:{}, mvis:'mes', mmes: ymTela(), verFeitos:false, hab:'todos', hvis:'lista', hmes: ymHoje(), cmes: ymHoje(), cdia: hoje(), fvis:'materias', fsem:'todos', ftag:'todas'};
 const A = {};
 
 function chipsMeses(sel, acaoNome) {
@@ -395,7 +454,6 @@ function toast(msg, desfazer) {
 
 
 /* ===== calendário mensal reutilizável ===== */
-const ymMais = (ym, k) => addMeses(ym + '-01', k).slice(0, 7);
 function navMes(ym, acaoNome) {
   return `<div class="mnav"><button class="btn sec sm" data-a="${acaoNome}" data-k="${ymMais(ym, -1)}" aria-label="Mês anterior">‹</button><b>${nomeMes(ym)}</b><button class="btn sec sm" data-a="${acaoNome}" data-k="${ymMais(ym, 1)}" aria-label="Próximo mês">›</button></div>`;
 }
