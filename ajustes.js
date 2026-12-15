@@ -1,0 +1,111 @@
+// Meu 2027: Ajustes e backup
+function vAjustes() {
+  const c = cfg(); const n = COLS.reduce((s, col) => s + D[col].size, 0);
+  const ub = c.ultimoBackup ? new Date(c.ultimoBackup).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) : 'nunca';
+  const ondeTxt = modo === 'nuvem' ? 'Banco de dados no servidor do Claude, ligado à sua conta. Funciona em qualquer aparelho em que você abrir este link.' : 'IndexedDB, neste aparelho e neste navegador.';
+  const persTxt = {servidor:'Não se aplica: os dados ficam no servidor.', aceito:'Aceito. O navegador não vai apagar os dados sozinho.', negado:'Ainda não aceito. Instale o app na tela inicial, abra por ele e toque em Pedir de novo.', 'indisponível':'Este navegador não oferece esse recurso.', verificando:'Verificando…'}[persistStatus] || persistStatus;
+  let h = `<header class="top">${voltarMais()}<h1>Ajustes</h1><p class="mut" style="margin-top:6px">${esc(VERSAO)}</p></header><div class="cfg">`;
+  if (aviso) h += `<div class="banner"><span>${esc(aviso)}</span></div>`;
+  h += `<div class="card"><b>Dias de treino</b><small>O item Treinar aparece nesses dias e também em qualquer dia enquanto a semana não tiver 4 treinos.</small><div class="dias">${DSEM.map((d,i) => `<button class="chip ${(c.diasTreino || []).includes(i) ? 'on' : ''}" data-a="dtreino" data-k="${i}">${d}</button>`).join('')}</div></div>`;
+  h += `<div class="card"><div class="row"><b>Orçamento padrão</b><button class="btn lnk sm" data-a="orcPadrao">Editar</button></div><small>Salário ${brl(c.orcSalario)} · Caju ${brl(c.orcCaju)}. Vale para os meses sem orçamento próprio.</small></div>`;
+  h += `<div class="card"><div class="row"><b>Gastos que contam como hábito</b><button class="btn lnk sm" data-a="palavras">Editar</button></div><small>Um gasto cujo nome, categoria ou comentário tenha uma dessas palavras conta na meta do hábito, sem precisar registrar de novo.</small>${habitosDef().filter(x => (x.palavras || []).length).map(x => `<small style="margin-top:6px;color:var(--ink)">${esc(x.nome)}: <span class="mut">${esc(x.palavras.join(', '))}</span></small>`).join('')}</div>`;
+  h += `<div class="card"><b>Listas</b><div class="row" style="flex-wrap:wrap;justify-content:flex-start;margin-top:8px;gap:8px"><button class="btn sec sm" data-a="fixos">Contas fixas</button><button class="btn sec sm" data-a="parcelas">Parcelas</button><button class="btn sec sm" data-a="cats">Categorias</button></div></div>`;
+  h += `<div class="card"><b>Backup</b><small>Último arquivo salvo: ${esc(ub)}</small>
+    <div class="row" style="flex-wrap:wrap;justify-content:flex-start;margin-top:10px;gap:8px"><button class="btn sm" data-a="backup">Salvar backup</button>${modo === 'local' && navigator.canShare ? '<button class="btn sec sm" data-a="compartilhar">Enviar para Drive ou outro app</button>' : ''}<button class="btn sec sm" data-a="importar">Importar backup</button></div>
+    <small style="margin-top:10px">Toda semana o app gera uma cópia e avisa na tela Hoje para você salvar o arquivo. Guarde os arquivos no Google Drive.</small>
+    <div class="row" style="margin-top:8px"><small>Cópias internas automáticas</small><button class="btn lnk sm" data-a="copias">Ver</button></div></div>`;
+  h += `<div class="card"><b>Armazenamento</b><small style="margin-top:4px">Onde: ${esc(ondeTxt)}</small><small>Armazenamento permanente: ${esc(persTxt)}</small><small>Registros guardados: ${n}</small>${modo === 'local' && persistStatus === 'negado' ? '<div style="margin-top:8px"><button class="btn sec sm" data-a="persist">Pedir de novo</button></div>' : ''}</div>`;
+  if (instalarEvt) h += `<div class="card"><b>Instalar</b><small>Coloca o app na tela inicial, em tela cheia.</small><div style="margin-top:8px"><button class="btn sm" data-a="instalar">Instalar app</button></div></div>`;
+  h += `</div>`;
+  return h;
+}
+
+function formPalavras() {
+  const hs = habitosDef();
+  abrir(`<h2>Gastos que contam como hábito</h2><p class="mut" style="font-size:14px">Separe as palavras por vírgula. Maiúsculas e acentos não importam. Exemplo: um gasto chamado "iFood sexta" conta como Delivery.</p><form id="f" autocomplete="off">
+    ${hs.map(x => `<label>${esc(x.nome)}<input name="p_${esc(x.id)}" value="${esc((x.palavras || []).join(', '))}" placeholder="nenhuma"></label>`).join('')}
+    <div class="acoes"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn">Salvar</button></div></form>`, el => {
+    const f = el.querySelector('#f');
+    f.addEventListener('submit', e => { e.preventDefault(); fechar();
+      acao('Palavras salvas', () => hs.forEach(x => { const ps = f['p_' + x.id].value.split(',').map(t => t.trim()).filter(Boolean);
+        if (ps.join('|') !== (x.palavras || []).join('|')) put('habitosDef', {...x, palavras: ps}); })); });
+  });
+}
+/* ================= Backup ================= */
+function montarBackup() {
+  const dados = {}; COLS.forEach(c => dados[c] = [...D[c].values()]);
+  return JSON.stringify({app: 'meu-2027', versao: 1, exportadoEm: new Date().toISOString(), dados});
+}
+async function guardarCopiaInterna(json) {
+  try {
+    if (!idb.db) await idb.abrir();
+    const chave = new Date().toISOString();
+    await idb.tx('copias', 'readwrite', s => s.put(json, chave));
+    const todas = (await idb.tudo('copias')).map(([k]) => k).sort();
+    for (const k of todas.slice(0, Math.max(0, todas.length - 6))) await idb.tx('copias', 'readwrite', s => s.delete(k));
+  } catch (e) { console.warn('cópia interna indisponível', e); }
+}
+async function salvarArquivo(texto, nome, compartilhar) {
+  if (modo === 'nuvem') {
+    const dl = dlNs || await window.claude.use('downloads');
+    if (!dl) throw {code: 'unavailable'};
+    await dl.save({filename: nome, data: texto});
+    return;
+  }
+  const file = new File([texto], nome, {type: 'application/json'});
+  if (compartilhar && navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: nome}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nome; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+async function fazerBackup(compartilhar) {
+  try {
+    await salvarArquivo(montarBackup(), `meu-2027-backup-${hoje()}.json`, compartilhar);
+    put('config', {...cfg(), ultimoBackup: Date.now()}); copiaPronta = false; render();
+    toast(compartilhar ? 'Backup enviado' : 'Backup salvo. Guarde o arquivo no Google Drive.');
+  } catch (e) { console.error(e); const c = e && e.code; if ((e && e.name === 'AbortError') || c === 'declined') return;
+    toast(c === 'host_unavailable' || c === 'unavailable' ? 'Este app não consegue salvar arquivos aqui. Abra o link no Chrome para salvar o backup.' : 'O backup não foi salvo. Tente de novo.'); }
+}
+async function verCopias() {
+  let lst = [];
+  try { if (!idb.db) await idb.abrir(); lst = (await idb.tudo('copias')).sort((a,b) => b[0].localeCompare(a[0])); } catch (e) {}
+  abrir(`<h2>Cópias internas</h2><p class="mut" style="font-size:14px">O app guarda sozinho uma cópia por semana dentro deste navegador (as 6 mais recentes). Elas ajudam a desfazer um erro, mas não substituem o arquivo de backup salvo fora do aparelho.</p>
+    <div class="card" style="background:var(--bg);margin-top:12px">${lst.map(([k], i) => `<div class="item"><div class="grow"><b>${esc(new Date(k).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}))}</b></div><button class="btn sec sm" data-c="${i}">Baixar</button></div>`).join('') || '<p class="vazio">Nenhuma cópia ainda.</p>'}</div>
+    <div class="acoes"><button type="button" class="btn" data-fechar>Fechar</button></div>`, el => {
+    el.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', async () => { const [k, v] = lst[+b.dataset.c];
+      try { await salvarArquivo(v, `meu-2027-copia-${k.slice(0,10)}.json`); toast('Cópia salva'); } catch (e) { toast('Não foi possível salvar a cópia.'); } }));
+  });
+}
+$('#arquivo').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  let obj; try { obj = JSON.parse(await file.text()); } catch (err) { return toast('Este arquivo não é um backup válido.'); }
+  if (!obj || obj.app !== 'meu-2027' || !obj.dados) return toast('Este arquivo não é um backup deste app.');
+  const total = COLS.reduce((s, c) => s + ((obj.dados[c] || []).length), 0);
+  const quando = obj.exportadoEm ? new Date(obj.exportadoEm).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}) : 'data desconhecida';
+  confirmar('Importar backup', `Backup de ${quando} com ${total} registros. Mesclar mantém o que já existe e atualiza o que veio no arquivo. Substituir deixa o app igual ao arquivo.`, [
+    {t:'Cancelar', sec:true},
+    {t:'Substituir tudo', sec:true, fn: () => importar(obj, true)},
+    {t:'Mesclar', fn: () => importar(obj, false)}
+  ]);
+});
+async function importar(obj, substituir) {
+  await guardarCopiaInterna(montarBackup());
+  let n = 0;
+  for (const c of COLS) {
+    const vem = (obj.dados[c] || []).filter(r => r && typeof r === 'object' && typeof r.id === 'string' && /^[A-Za-z0-9_\-.~:@+]{1,190}$/.test(r.id));
+    const ids = new Set(vem.map(r => r.id));
+    if (substituir) for (const id of [...D[c].keys()]) if (!ids.has(id)) del(c, id);
+    for (const r of vem) { put(c, r); n++; }
+  }
+  render(); toast(`${n} registros importados. Aguarde o fim do Salvando…`);
+}
+
+Object.assign(A, {
+  palavras() { formPalavras(); },
+  dtreino(k) { const c = cfg(); const d = new Set(c.diasTreino || []); const i = +k; d.has(i) ? d.delete(i) : d.add(i); put('config', {...c, diasTreino: [...d].sort()}); render(); },
+  backup() { fazerBackup(false); },
+  compartilhar() { fazerBackup(true); },
+  importar() { $('#arquivo').click(); },
+  copias() { verCopias(); },
+  persist() { pedirPersistencia(); },
+  async instalar() { if (!instalarEvt) return; instalarEvt.prompt(); try { await instalarEvt.userChoice; } catch (e) {} instalarEvt = null; render(); }
+});
