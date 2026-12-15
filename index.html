@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Meu 2027</title>
 <meta name="claude:search" content="App pessoal de controle para celular com tela Hoje, financeiro mensal com orçamento por conta, contas fixas e parcelas, e metas com progresso colorido. Lista do que falta fazer no dia com botão Feito, lançamento rápido de gastos e backup em arquivo. Parecido com um planner pessoal ou um painel de hábitos e finanças, em tons escuros de ameixa com rosa.">
 <meta name="theme-color" content="#1a0f1f">
@@ -25,6 +25,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--rose);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>
+// Se o navegador abrir com largura de computador num celular (modo "site para computador"), amplia para o tamanho certo.
+(function(){function aj(){try{var sw=Math.min(screen.width,screen.height),de=document.documentElement;de.style.zoom='';var w=window.innerWidth;if(sw&&sw<=700&&w>sw*1.25){de.style.zoom=(w/sw).toFixed(3);}}catch(e){}}aj();addEventListener('resize',function(){clearTimeout(aj.t);aj.t=setTimeout(aj,150)});addEventListener('orientationchange',function(){setTimeout(aj,300)});})();
+</script>
 </head>
 <body>
 <style>
@@ -117,7 +121,7 @@ label.chk input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--
 <script>
 {
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 1 (v1.0)';
+const VERSAO = 'Parte 1 (v1.1)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -127,7 +131,7 @@ const STATUS = {pendente:'Pendente', pago:'Pago', guardado:'Guardado'};
 const MOTIVOS = ['Aniversário','Show','Almoço sem marmita','Outro'];
 const COLS = ['gastos','orcamentos','fixos','categorias','parcelas','metas','habitos','habitosDef','albuns','config','geracoes'];
 
-const CAT_PADRAO = ['Lazer','Necessidade','Parcela','Cartão','Presente','Alimentação','Café da manhã','Uber','Entretenimento','Assinatura','Guardar','Investimento','Compras online','Pokémon GO'].map((nome,i)=>({id:'c'+i,nome,ordem:i}));
+const CAT_PADRAO = ['Lazer','Necessidade','Parcela','Cartão','Presente','Alimentação','Café da manhã','Uber','Entretenimento','Assinatura','Guardar','Investimento','Compras online','Pokémon'].map((nome,i)=>({id:'c'+i,nome,ordem:i}));
 const FIXOS_PADRAO = [
   {id:'f_fac',nome:'Faculdade',valor:575.34,conta:'salario',dia:29,categoria:'Necessidade',ativo:true,desde:'2027-01',ordem:0},
   {id:'f_guardar',nome:'Guardar',valor:200,conta:'salario',dia:29,categoria:'Guardar',ativo:true,desde:'2027-01',ordem:1},
@@ -138,16 +142,16 @@ const FIXOS_PADRAO = [
 const HAB_PADRAO = [
   {id:'academia',nome:'Academia',ordem:0},
   {id:'agua',nome:'Água 2,5 L',ordem:1},
-  {id:'doce',nome:'Doce',ordem:2},
-  {id:'bebida',nome:'Bebida',ordem:3},
-  {id:'delivery',nome:'Delivery',ordem:4},
-  {id:'role',nome:'Rolê gastronômico',ordem:5}
+  {id:'doce',nome:'Doce',ordem:2,palavras:['doce','sobremesa','sorvete']},
+  {id:'bebida',nome:'Bebida',ordem:3,palavras:['bebida','cerveja','chopp','drink']},
+  {id:'delivery',nome:'Delivery',ordem:4,palavras:['delivery','ifood','rappi','aiqfome','99food']},
+  {id:'role',nome:'Rolê gastronômico',ordem:5,palavras:['rolê gastronômico','role gastronomico']}
 ];
 const METAS_PADRAO = [
   {id:'m_guardar',nome:'Guardar R$ 200',fonte:'gasto',categoria:'Guardar',tipo:'alvo',valor:200,periodo:'mes',desc:'Conta quando o lançamento está pago ou guardado.'},
   {id:'m_investir',nome:'Investir R$ 200',fonte:'gasto',categoria:'Investimento',tipo:'alvo',valor:200,periodo:'mes',desc:'Conta quando o lançamento está pago ou guardado.'},
   {id:'m_online',nome:'Compras online até R$ 100',fonte:'gasto',categoria:'Compras online',tipo:'limite',valor:100,periodo:'mes',desc:''},
-  {id:'m_pogo',nome:'Pokémon GO até R$ 50',fonte:'gasto',categoria:'Pokémon GO',tipo:'limite',valor:50,periodo:'mes',desc:''},
+  {id:'m_pogo',nome:'Pokémon até R$ 50',fonte:'gasto',categoria:'Pokémon',tipo:'limite',valor:50,periodo:'mes',desc:''},
   {id:'m_delivery',nome:'Delivery 1 vez no mês',fonte:'habito',habito:'delivery',tipo:'limite',valor:1,periodo:'mes',contagem:'vezes',desc:''},
   {id:'m_bebida',nome:'Bebida em até 2 finais de semana',fonte:'habito',habito:'bebida',tipo:'limite',valor:2,periodo:'mes',contagem:'semanas',desc:'Só com mais de 3 pessoas.'},
   {id:'m_role',nome:'Rolê gastronômico a cada 2 meses',fonte:'habito',habito:'role',tipo:'limite',valor:1,periodo:'bimestre',contagem:'vezes',desc:''},
@@ -325,6 +329,9 @@ function gerarFixos(ym) {
   if (novos.length) put('geracoes', {id: ym, fixos: [...feitos, ...novos]});
 }
 async function aoIniciar() {
+  for (const g of [...D.gastos.values()]) if (g.categoria === 'Pokémon GO') put('gastos', {...g, categoria: 'Pokémon'});
+  for (const m of [...D.metas.values()]) if (m.categoria === 'Pokémon GO') put('metas', {...m, categoria: 'Pokémon', nome: String(m.nome).replace('Pokémon GO', 'Pokémon')});
+  for (const c of [...D.categorias.values()]) if (c.nome === 'Pokémon GO') put('categorias', {...c, nome: 'Pokémon'});
   const ate = ymRef();
   for (const ym of mesesAno()) if (ym <= ate) gerarFixos(ym);
   gerarFixos(S.mes);
@@ -356,9 +363,20 @@ const corLimite = (v, max) => v > max ? 'bad' : (max > 0 ? v / max >= .8 : v > 0
 const bar = (pct, cor) => `<div class="bar"><i class="c-${cor}" style="width:${Math.max(0, Math.min(100, pct*100)).toFixed(1)}%"></i></div>`;
 
 /* ===== avaliação das metas ===== */
+const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+function palavrasHab(h) { const d = habitosDef().find(x => x.id === h); return ((d && d.palavras) || []).map(norm).filter(Boolean); }
+function habitosDoGasto(g) { const txt = norm([g.nome, g.categoria, g.comentario].join(' ')); return habitosDef().filter(h => palavrasHab(h.id).some(p => txt.includes(p))); }
+// registros do hábito + gastos com palavra-chave (um gasto não conta se já existe registro do hábito no mesmo dia)
+function ocorrencias(h, ini, fim, comExc) {
+  const ls = logs(h, ini, fim, comExc).map(l => ({data: l.data, excecao: l.excecao, log: l}));
+  const ps = palavrasHab(h); if (!ps.length) return ls;
+  const diasLog = new Set(logs(h, ini, fim, true).map(l => l.data));
+  const gs = [...D.gastos.values()].filter(g => g.data >= ini && g.data <= fim && !diasLog.has(g.data) && (comExc || !g.excecao) && ps.some(p => norm([g.nome, g.categoria, g.comentario].join(' ')).includes(p)));
+  return ls.concat(gs.map(g => ({data: g.data, excecao: g.excecao, gasto: g})));
+}
 function datasMeta(m, ini, fim) {
   if (m.fonte === 'album') return [...new Set(albunsEntre(ini, fim).map(a => a.data))];
-  return logs(m.habito, ini, fim).map(l => l.data);
+  return ocorrencias(m.habito, ini, fim).map(o => o.data);
 }
 function avaliar(m, ym) {
   const t = hoje(); const [y, mo] = ym.split('-').map(Number);
@@ -419,7 +437,7 @@ function avaliar(m, ym) {
 function excecoesMeta(m, ym) {
   const [y, mo] = ym.split('-').map(Number); const ini = ym + '-01', fim = ym + '-' + pad(diasNoMes(y, mo));
   if (m.fonte === 'gasto') return [...D.gastos.values()].filter(g => g.categoria === m.categoria && g.excecao && g.data >= ini && g.data <= fim).length;
-  if (m.fonte === 'habito') return logs(m.habito, ini, fim, true).filter(l => l.excecao).length;
+  if (m.fonte === 'habito') return ocorrencias(m.habito, ini, fim, true).filter(o => o.excecao).length;
   return 0;
 }
 
@@ -524,6 +542,7 @@ function vAjustes() {
   if (aviso) h += `<div class="banner"><span>${esc(aviso)}</span></div>`;
   h += `<div class="card"><b>Dias de treino</b><small>O item Treinar aparece nesses dias e também em qualquer dia enquanto a semana não tiver 4 treinos.</small><div class="dias">${DSEM.map((d,i) => `<button class="chip ${(c.diasTreino || []).includes(i) ? 'on' : ''}" data-a="dtreino" data-k="${i}">${d}</button>`).join('')}</div></div>`;
   h += `<div class="card"><div class="row"><b>Orçamento padrão</b><button class="btn lnk sm" data-a="orcPadrao">Editar</button></div><small>Salário ${brl(c.orcSalario)} · Caju ${brl(c.orcCaju)}. Vale para os meses sem orçamento próprio.</small></div>`;
+  h += `<div class="card"><div class="row"><b>Gastos que contam como hábito</b><button class="btn lnk sm" data-a="palavras">Editar</button></div><small>Um gasto cujo nome, categoria ou comentário tenha uma dessas palavras conta na meta do hábito, sem precisar registrar de novo.</small>${habitosDef().filter(x => (x.palavras || []).length).map(x => `<small style="margin-top:6px;color:var(--ink)">${esc(x.nome)}: <span class="mut">${esc(x.palavras.join(', '))}</span></small>`).join('')}</div>`;
   h += `<div class="card"><b>Listas</b><div class="row" style="flex-wrap:wrap;justify-content:flex-start;margin-top:8px;gap:8px"><button class="btn sec sm" data-a="fixos">Contas fixas</button><button class="btn sec sm" data-a="parcelas">Parcelas</button><button class="btn sec sm" data-a="cats">Categorias</button></div></div>`;
   h += `<div class="card"><b>Backup</b><small>Último arquivo salvo: ${esc(ub)}</small>
     <div class="row" style="flex-wrap:wrap;justify-content:flex-start;margin-top:10px;gap:8px"><button class="btn sm" data-a="backup">Salvar backup</button>${modo === 'local' && navigator.canShare ? '<button class="btn sec sm" data-a="compartilhar">Enviar para Drive ou outro app</button>' : ''}<button class="btn sec sm" data-a="importar">Importar backup</button></div>
@@ -604,7 +623,9 @@ function formGasto(g0) {
       const parc = novo && f.parc.checked; const n = parc ? Math.round(+f.n.value) : 1;
       if (parc && (!(n >= 2) || n > 60)) return err('O número de parcelas vai de 2 a 60.');
       fechar();
-      acao(parc ? `${n} parcelas lançadas` : novo ? 'Gasto lançado' : 'Gasto salvo', () => {
+      const hs = habitosDoGasto(dados).map(h => h.nome);
+      const extra = hs.length && !dados.excecao ? ` · conta como ${hs.join(' e ')}` : '';
+      acao((parc ? `${n} parcelas lançadas` : novo ? 'Gasto lançado' : 'Gasto salvo') + extra, () => {
         if (nova && !categorias().some(c => c.nome.toLowerCase() === nova.toLowerCase())) put('categorias', {id: uid(), nome: nova, ordem: 100 + categorias().length});
         if (parc) return criarParcelas(dados, n);
         const pagoEm = dados.status !== 'pendente' ? (g.status !== 'pendente' && g.pagoEm ? g.pagoEm : hoje()) : undefined;
@@ -681,6 +702,17 @@ function formFixo(f0) {
   });
 }
 
+function formPalavras() {
+  const hs = habitosDef();
+  abrir(`<h2>Gastos que contam como hábito</h2><p class="mut" style="font-size:14px">Separe as palavras por vírgula. Maiúsculas e acentos não importam. Exemplo: um gasto chamado "iFood sexta" conta como Delivery.</p><form id="f" autocomplete="off">
+    ${hs.map(x => `<label>${esc(x.nome)}<input name="p_${esc(x.id)}" value="${esc((x.palavras || []).join(', '))}" placeholder="nenhuma"></label>`).join('')}
+    <div class="acoes"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn">Salvar</button></div></form>`, el => {
+    const f = el.querySelector('#f');
+    f.addEventListener('submit', e => { e.preventDefault(); fechar();
+      acao('Palavras salvas', () => hs.forEach(x => { const ps = f['p_' + x.id].value.split(',').map(t => t.trim()).filter(Boolean);
+        if (ps.join('|') !== (x.palavras || []).join('|')) put('habitosDef', {...x, palavras: ps}); })); });
+  });
+}
 function formParcelas() {
   const ps = [...D.parcelas.values()].sort((a,b) => (b.criado || 0) - (a.criado || 0));
   const linha = p => { const gs = [...D.gastos.values()].filter(g => g.parcela === p.id); const pagas = gs.filter(g => g.status !== 'pendente').length;
@@ -761,8 +793,11 @@ function detalheMeta(id) {
   let regs = '';
   if (m.fonte === 'gasto') regs = [...D.gastos.values()].filter(g => g.categoria === m.categoria && g.data >= ini && g.data <= fim).sort((a,b) => a.data.localeCompare(b.data))
     .map(g => `<div class="item"><div class="grow"><b>${esc(g.nome)}</b><small>${dataCurta(g.data)} · ${STATUS[g.status] || ''}${g.excecao ? ' · exceção: ' + esc(g.motivo) + (g.motivoTxt ? ', ' + esc(g.motivoTxt) : '') : ''}</small></div><b>${brl(g.valor)}</b></div>`).join('');
-  else if (m.fonte === 'habito') regs = logs(m.habito, ini, fim, true).sort((a,b) => b.data.localeCompare(a.data))
-    .map(l => `<div class="item"><div class="grow"><b>${dataCurta(l.data)} · ${DSEM[pd(l.data).getDay()]}</b><small>${esc(l.nota || '')}${l.excecao ? (l.nota ? ' · ' : '') + 'exceção: ' + esc(l.motivo) + (l.motivoTxt ? ', ' + esc(l.motivoTxt) : '') : ''}</small></div><button class="btn del sm" data-ldel="${esc(l.id)}">Apagar</button></div>`).join('');
+  else if (m.fonte === 'habito') regs = ocorrencias(m.habito, ini, fim, true).sort((a,b) => b.data.localeCompare(a.data))
+    .map(o => { const l = o.log || o.gasto; const exc = l.excecao ? 'exceção: ' + esc(l.motivo) + (l.motivoTxt ? ', ' + esc(l.motivoTxt) : '') : '';
+      return o.gasto
+        ? `<div class="item"><div class="grow"><b>${dataCurta(l.data)} · ${DSEM[pd(l.data).getDay()]}</b><small>Pelo gasto ${esc(l.nome)} (${brl(l.valor)})${exc ? ' · ' + exc : ''}</small></div><button class="btn sec sm" data-gver="${esc(l.id)}">Ver gasto</button></div>`
+        : `<div class="item"><div class="grow"><b>${dataCurta(l.data)} · ${DSEM[pd(l.data).getDay()]}</b><small>${esc(l.nota || '')}${exc ? (l.nota ? ' · ' : '') + exc : ''}</small></div><button class="btn del sm" data-ldel="${esc(l.id)}">Apagar</button></div>`; }).join('');
   else regs = albunsEntre(ini, fim).sort((a,b) => b.data.localeCompare(a.data))
     .map(a => `<div class="item"><div class="grow"><b>${esc(a.nome)}</b><small>${dataCurta(a.data)} · ${esc(a.artista || '')} · nota ${a.nota}</small></div><button class="btn del sm" data-adel="${esc(a.id)}">Apagar</button></div>`).join('');
   abrir(`<h2>${esc(m.nome)}</h2><p class="mut">${nomeMes(ym)}</p><div style="margin:12px 0">${bar(r.pct, r.cor)}</div><p>${esc(r.txt)}</p>${m.desc ? `<small>${esc(m.desc)}</small>` : ''}
@@ -771,6 +806,7 @@ function detalheMeta(id) {
     el.querySelector('#ed').addEventListener('click', () => formMeta(m));
     el.querySelector('#rg')?.addEventListener('click', () => registrarMeta(m));
     el.querySelectorAll('[data-ldel]').forEach(b => b.addEventListener('click', () => { acao('Registro apagado', () => del('habitos', b.dataset.ldel)); detalheMeta(id); }));
+    el.querySelectorAll('[data-gver]').forEach(b => b.addEventListener('click', () => { const g = D.gastos.get(b.dataset.gver); if (g) formGasto(g); }));
     el.querySelectorAll('[data-adel]').forEach(b => b.addEventListener('click', () => { acao('Álbum apagado', () => del('albuns', b.dataset.adel)); detalheMeta(id); }));
   });
 }
@@ -933,6 +969,7 @@ const A = {
     const prox = {pendente: 'pago', pago: 'guardado', guardado: 'pendente'}[g.status] || 'pendente';
     acao(`Status: ${STATUS[prox]}`, () => { const o = {...g, status: prox}; if (prox === 'pendente') delete o.pagoEm; else o.pagoEm = g.pagoEm || hoje(); put('gastos', o); });
   },
+  palavras() { formPalavras(); },
   fixos() { formFixos(); }, parcelas() { formParcelas(); }, cats() { formCats(); },
   mvis(k) { S.mvis = k; render(); },
   meta(k) { detalheMeta(k); },
