@@ -53,7 +53,7 @@ function linhaAnotacao(n, comMateria = true) {
 }
 
 function vFac() {
-  let h = `<header class="top">${voltarMais()}<h1>Faculdade</h1></header>`;
+  let h = `<header class="top"><h1>Faculdade</h1></header>`;
   h += `<div class="seg s4" style="margin-bottom:12px">${[['materias', 'Matérias'], ['avaliacoes', 'Provas'], ['tarefas', 'Tarefas'], ['anotacoes', 'Notas']].map(([k, t]) => `<button class="${S.fvis === k ? 'on' : ''}" data-a="fvis" data-k="${k}">${t}</button>`).join('')}</div>`;
   const t = hoje();
   if (S.fvis === 'materias') {
@@ -64,7 +64,7 @@ function vFac() {
     h += `<p class="mut" style="font-size:14px;margin-bottom:10px">${ms.length} ${ms.length === 1 ? 'matéria' : 'matérias'} · ${numTxt(cred)} créditos</p>`;
     h += ms.map(m => { const n = notaMateria(m.id); const avs = avaliacoesDe(m.id);
       return `<div class="card meta" data-a="materia" data-k="${esc(m.id)}" role="button" tabindex="0"><div class="row"><b>${esc(m.nome)}</b><span class="pill ${CLS_MAT[m.status] || 'cancelado'}">${STATUS_MAT[m.status] || ''}</span></div>
-        <small>${esc(m.semestre || '')} · ${m.modalidade === 'ead' ? 'EAD' : 'Presencial'}${(m.dias || []).length ? ' · ' + m.dias.map(d => DSEM[d]).join(', ') : ''}${m.horario ? ' ' + esc(m.horario) : ''} · ${esc(numTxt(m.creditos || 0))} créditos</small>
+        <small>${esc(m.semestre || '')} · ${m.modalidade === 'ead' ? 'EAD' : 'Presencial'}${(m.dias || []).length ? ' · ' + m.dias.map(d => DSEM[d]).join(', ') : ''}${m.horario ? ' ' + esc(m.horario) : ''} · ${esc(numTxt(m.creditos || 0))} créditos${m.inicioAulas && m.inicioAulas > t ? ' · aulas começam ' + dataCurta(m.inicioAulas) : ''}</small>
         ${bar(n == null ? 0 : n / 100, corNota(n))}<div class="row"><small style="color:var(--ink)">Nota: ${pctTxt(n)}</small>${m.modalidade === 'ead' ? '' : (() => { const fa = infoFaltas(m); return `<small><span class="dot c-${fa.cor}" style="width:8px;height:8px"></span> ${fa.curto}</small>`; })()}</div></div>`; }).join('') || `<div class="card"><p class="vazio">Nenhuma matéria ainda. Toque em + para cadastrar.</p></div>`;
   } else if (S.fvis === 'avaliacoes') {
     const avs = [...D.avaliacoes.values()];
