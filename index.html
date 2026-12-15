@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#1a0f1f;--nav:#140a18;--card:#26182c;--card2:#342139;--line:#3f2b47;--ink:#fff;--mut:#bba9c8;--rose:#ff8fa3;--dusk:#8f7aa8;--ok:#6fdc9c;--warn:#ffd166;--bad:#ff6b6b;--fut:#3f2b47}
+:root{color-scheme:dark;--bg:#1a0f1f;--nav:#140a18;--card:#26182c;--card2:#342139;--line:#3f2b47;--ink:#fff;--mut:#bba9c8;--rose:#a78bfa;--dusk:#8f7aa8;--ok:#6fdc9c;--warn:#ffd166;--bad:#ff6b6b;--fut:#3f2b47}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -26,8 +26,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>
-// Se o navegador abrir com largura de computador num celular (modo "site para computador"), amplia para o tamanho certo.
-(function(){function aj(){try{var sw=Math.min(screen.width,screen.height),de=document.documentElement;de.style.zoom='';var w=window.innerWidth;if(sw&&sw<=700&&w>sw*1.25){de.style.zoom=(w/sw).toFixed(3);}}catch(e){}}aj();addEventListener('resize',function(){clearTimeout(aj.t);aj.t=setTimeout(aj,150)});addEventListener('orientationchange',function(){setTimeout(aj,300)});})();
+// Tamanho da tela: corrige o modo "site para computador" no celular e aplica o ajuste escolhido em Ajustes.
+(function(){function aj(){try{var sw=Math.min(screen.width,screen.height),de=document.documentElement;de.style.zoom='';var w=window.innerWidth,z=1;if(sw&&sw<=700&&w>sw*1.25)z=w/sw;var e=1;try{e=parseFloat(localStorage.getItem('meu2027_escala'))||1;}catch(x){}z*=e;if(Math.abs(z-1)>.001)de.style.zoom=z.toFixed(3);}catch(e){}}window.ajustarZoom=aj;aj();addEventListener('resize',function(){clearTimeout(aj.t);aj.t=setTimeout(aj,150)});addEventListener('orientationchange',function(){setTimeout(aj,300)});})();
 </script>
 </head>
 <body>
@@ -113,7 +113,7 @@ label.chk input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--
 .estrelas button.on{color:#1a0f1f;background:var(--rose);border-color:var(--rose)}
 .aviso{color:var(--warn);font-size:14px;margin-top:6px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);width:min(608px,calc(100% - 32px));bottom:calc(76px + env(safe-area-inset-bottom));background:#f4eaf7;color:#1a0f1f;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.4)}
-.toast button{border:0;background:none;color:#a3284a;font-weight:700;min-height:40px;padding:0 10px}
+.toast button{border:0;background:none;color:#5b34b5;font-weight:700;min-height:40px;padding:0 10px}
 </style>
 <div id="sheet" class="sheet" hidden><div id="sheetIn" role="dialog" aria-modal="true"></div></div>
 <div id="toast" class="toast" hidden></div>
@@ -139,14 +139,14 @@ span.pill{display:inline-flex;align-items:center;flex:none}
 .bts{display:flex;gap:6px;flex:none}
 .seg.s4 button{font-size:14px;padding:0 2px}
 </style>
-<script src="core.js?v=22" defer></script>
-<script src="hoje.js?v=22" defer></script>
-<script src="financeiro.js?v=22" defer></script>
-<script src="metas.js?v=22" defer></script>
-<script src="habitos.js?v=22" defer></script>
-<script src="calendario.js?v=22" defer></script>
-<script src="faculdade.js?v=22" defer></script>
-<script src="ajustes.js?v=22" defer></script>
-<script src="app.js?v=22" defer></script>
+<script src="core.js?v=23" defer></script>
+<script src="hoje.js?v=23" defer></script>
+<script src="financeiro.js?v=23" defer></script>
+<script src="metas.js?v=23" defer></script>
+<script src="habitos.js?v=23" defer></script>
+<script src="calendario.js?v=23" defer></script>
+<script src="faculdade.js?v=23" defer></script>
+<script src="ajustes.js?v=23" defer></script>
+<script src="app.js?v=23" defer></script>
 </body>
 </html>

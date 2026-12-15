@@ -6,6 +6,9 @@ function vAjustes() {
   const persTxt = {servidor:'Não se aplica: os dados ficam no servidor.', aceito:'Aceito. O navegador não vai apagar os dados sozinho.', negado:'Ainda não aceito. Instale o app na tela inicial, abra por ele e toque em Pedir de novo.', 'indisponível':'Este navegador não oferece esse recurso.', verificando:'Verificando…'}[persistStatus] || persistStatus;
   let h = `<header class="top">${voltarMais()}<h1>Ajustes</h1><p class="mut" style="margin-top:6px">${esc(VERSAO)}</p></header><div class="cfg">`;
   if (aviso) h += `<div class="banner"><span>${esc(aviso)}</span></div>`;
+  const tam = escalaAtual();
+  h += `<div class="card"><div class="row"><b>Tamanho da tela</b><b>${tam}%</b></div><small>Aumenta ou diminui tudo no app: letras, botões e cartões. Vale só para este aparelho.</small>
+    <div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn sec sm" data-a="escala" data-k="-5" ${tam <= 75 ? 'disabled' : ''} aria-label="Diminuir">A−</button><button class="btn sec sm" data-a="escala" data-k="5" ${tam >= 150 ? 'disabled' : ''} aria-label="Aumentar">A+</button>${tam !== 100 ? '<button class="btn lnk sm" data-a="escala" data-k="0">Voltar para 100%</button>' : ''}</div></div>`;
   h += `<div class="card"><b>Dias de treino</b><small>O item Treinar aparece nesses dias e também em qualquer dia enquanto a semana não tiver 4 treinos.</small><div class="dias">${DSEM.map((d,i) => `<button class="chip ${(c.diasTreino || []).includes(i) ? 'on' : ''}" data-a="dtreino" data-k="${i}">${d}</button>`).join('')}</div></div>`;
   h += `<div class="card"><div class="row"><b>Orçamento padrão</b><button class="btn lnk sm" data-a="orcPadrao">Editar</button></div><small>Salário ${brl(c.orcSalario)} · Caju ${brl(c.orcCaju)}. Vale para os meses sem orçamento próprio.</small></div>`;
   h += `<div class="card"><div class="row"><b>Gastos que contam como hábito</b><button class="btn lnk sm" data-a="palavras">Editar</button></div><small>Um gasto cujo nome, categoria ou comentário tenha uma dessas palavras conta na meta do hábito, sem precisar registrar de novo.</small>${habitosDef().filter(x => (x.palavras || []).length).map(x => `<small style="margin-top:6px;color:var(--ink)">${esc(x.nome)}: <span class="mut">${esc(x.palavras.join(', '))}</span></small>`).join('')}</div>`;
@@ -99,7 +102,9 @@ async function importar(obj, substituir) {
   render(); toast(`${n} registros importados. Aguarde o fim do Salvando…`);
 }
 
+const escalaAtual = () => Math.round((parseFloat(lsGet('meu2027_escala')) || 1) * 100);
 Object.assign(A, {
+  escala(k) { const n = +k === 0 ? 100 : Math.min(150, Math.max(75, escalaAtual() + +k)); lsSet('meu2027_escala', String(n / 100)); if (window.ajustarZoom) window.ajustarZoom(); render(); },
   palavras() { formPalavras(); },
   dtreino(k) { const c = cfg(); const d = new Set(c.diasTreino || []); const i = +k; d.has(i) ? d.delete(i) : d.add(i); put('config', {...c, diasTreino: [...d].sort()}); render(); },
   backup() { fazerBackup(false); },
