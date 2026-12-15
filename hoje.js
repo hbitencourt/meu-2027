@@ -47,7 +47,7 @@ function feitosHoje() {
   return out;
 }
 function vHoje() {
-  const t = hoje(), ym = ymRef(), sem = treinosSemana(t);
+  const t = hoje(), ym = ymTela(), sem = treinosSemana(t);
   const it = pendentesHoje(), fe = feitosHoje();
   let h = `<header class="top"><p class="mut">${esc(dataLonga(t))}</p><h1>Hoje</h1></header>`;
   if (aviso) h += `<div class="banner"><span>${esc(aviso)}</span></div>`;

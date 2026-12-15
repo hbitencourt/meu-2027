@@ -1,15 +1,15 @@
 // Meu 2027: navegação e início
 function vMais() {
   const itens = [
+    {k:'metas', t:'Metas', s:'Progresso do mês e visão do ano'},
     {k:'habitos', t:'Hábitos', s:'Registro diário, histórico em lista e calendário'},
-    {k:'faculdade', t:'Faculdade', s:'Matérias, avaliações, notas e anotações'},
     {k:'ajustes', t:'Ajustes', s:'Dias de treino, orçamento, palavras-chave e backup'}
   ];
   return `<header class="top"><h1>Mais</h1></header>` + itens.map(i => `<button class="card meta" data-a="ir" data-k="${i.k}"><div class="row"><b>${i.t}</b><span class="mut">›</span></div><small>${i.s}</small></button>`).join('');
 }
 
 const ROTAS = {hoje: vHoje, financeiro: vFin, metas: vMetas, calendario: vCal, mais: vMais, habitos: vHabitos, faculdade: vFac, ajustes: vAjustes};
-const ABA_DE = {habitos: 'mais', faculdade: 'mais', ajustes: 'mais'};
+const ABA_DE = {habitos: 'mais', metas: 'mais', ajustes: 'mais'};
 
 function render() {
   const aba = ABA_DE[S.tab] || S.tab;

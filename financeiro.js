@@ -3,6 +3,8 @@ function linhaGasto(g, cartao) {
   const pill = cartao ? '' : `<button class="pill ${esc(g.status)}" data-a="status" data-k="${esc(g.id)}">${STATUS[g.status] || esc(g.status)}</button>`;
   return `<div class="item" data-a="gasto" data-k="${esc(g.id)}" role="button" tabindex="0"><div class="grow"><b>${esc(g.nome)}</b><small>${esc(g.categoria || 'Sem categoria')} · ${cartao ? 'compra em ' : ''}${dataCurta(g.data)}${g.excecao ? ' · exceção' : ''}${g.comentario && !g.fixo && !g.evento ? ' · ' + esc(g.comentario) : ''}</small></div><div class="r"><b>${brl(g.valor)}</b>${pill}</div></div>`;
 }
+// fatura mostrada para o cartão: no mês atual, a fatura aberta hoje; nos outros, a que vence no mês
+const fatVista = cid => S.fat[cid] || (S.mes === ymHoje() ? faturaDe(cid, hoje()) : S.mes);
 function vFin() {
   const ym = S.mes; const cs = cartoes();
   if (S.conta.startsWith('c:') && !D.cartoes.has(S.conta.slice(2))) S.conta = 'salario';
@@ -12,17 +14,20 @@ function vFin() {
   h += `<section class="grid2">${['salario','caju'].map(c => { const r = resumo(ym, c); return `<div class="card"><div class="row"><b>${CONTAS[c]}</b><button class="btn lnk sm" data-a="orc" data-k="${c}">Editar</button></div>
     <small>Orçamento ${brl(r.o)}</small><small>Gasto ${brl(r.total)}</small><small>Já pago ${brl(r.pago)}</small>
     <b class="big ${r.disp < 0 ? 'neg' : ''}" style="font-size:clamp(17px,5vw,22px);margin-top:8px">${brl(r.disp)}</b><small style="margin:-6px 0 8px">pode gastar</small>${bar(r.o ? r.total / r.o : 0, corLimite(r.total, r.o))}</div>`; }).join('')}</section>`;
-  if (cs.length) h += `<div class="card" style="margin-top:10px">${cs.map(c => { const v = faturaTotal(c.id, ym), st = statusFatura(c.id, ym), dt = datasFatura(c.id, ym);
-    return `<div class="item" data-a="conta" data-k="c:${esc(c.id)}" role="button" tabindex="0"><div class="grow"><b>${esc(c.nome)}</b><small>Fatura de ${MES[+ym.slice(5)-1].toLowerCase()} · fecha ${dataCurta(dt.fecha)} · vence ${dataCurta(dt.vence)}</small>${c.limite ? `<div style="margin-top:6px">${bar(v / c.limite, corLimite(v, c.limite))}</div>` : ''}</div><div class="r"><b>${brl(v)}</b><span class="pill ${st.cls}">${st.t}</span></div></div>`; }).join('')}</div>`;
+  if (cs.length) h += `<div class="card" style="margin-top:10px">${cs.map(c => { const fy = fatVista(c.id), v = faturaTotal(c.id, fy), st = statusFatura(c.id, fy), dt = datasFatura(c.id, fy);
+    return `<div class="item" data-a="conta" data-k="c:${esc(c.id)}" role="button" tabindex="0"><div class="grow"><b>${esc(c.nome)}</b><small>Fatura de ${MES[+fy.slice(5)-1].toLowerCase()} · fecha ${dataCurta(dt.fecha)} · vence ${dataCurta(dt.vence)}</small>${c.limite ? `<div style="margin-top:6px">${bar(v / c.limite, corLimite(v, c.limite))}</div>` : ''}</div><div class="r"><b>${brl(v)}</b><span class="pill ${st.cls}">${st.t}</span></div></div>`; }).join('')}</div>`;
   const abas = opcoesPag();
   h += abas.length > 2 ? `<div class="chips" style="margin-top:16px">${abas.map(([k, t]) => `<button class="chip ${k === conta ? 'on' : ''}" data-a="conta" data-k="${esc(k)}">${esc(t)}</button>`).join('')}</div>`
     : `<div class="seg" style="margin:16px 0 4px">${abas.map(([k, t]) => `<button class="${k === conta ? 'on' : ''}" data-a="conta" data-k="${k}">${t}</button>`).join('')}</div>`;
   const gs = gastosMes(ym, conta);
   if (conta.startsWith('c:')) {
-    const cid = conta.slice(2), v = faturaTotal(cid, ym), st = statusFatura(cid, ym), dt = datasFatura(cid, ym), pago = faturaPaga(cid, ym);
-    h += `<div class="card" style="margin-top:10px"><div class="row"><div><small>Fatura de ${nomeMes(ym)}</small><b class="big" style="margin:2px 0">${brl(v)}</b><small>Fecha ${dataCurta(dt.fecha)} · vence ${dataCurta(dt.vence)} · paga com ${CONTAS[(D.cartoes.get(cid) || {}).pagaCom || 'salario']}</small></div><span class="pill ${st.cls}">${st.t}</span></div>
-      <div style="margin-top:10px"><button class="btn sm ${pago ? 'sec' : ''}" data-a="fatpaga" data-k="${esc(cid + '_' + ym)}">${pago ? 'Desmarcar pagamento' : 'Marcar fatura como paga'}</button></div></div>`;
-    h += `<div class="card" style="margin-top:10px">${gs.map(g => linhaGasto(g, true)).join('') || `<p class="vazio">Nenhuma compra nesta fatura.</p>`}</div>`;
+    const cid = conta.slice(2), fy = fatVista(cid), v = faturaTotal(cid, fy), st = statusFatura(cid, fy), dt = datasFatura(cid, fy), pago = faturaPaga(cid, fy);
+    const compras = [...D.gastos.values()].filter(g => g.conta === 'cartao' && g.cartao === cid && g.fatura === fy).sort((a, b) => String(a.data).localeCompare(String(b.data)) || String(a.nome).localeCompare(String(b.nome)));
+    h += `<div style="margin-top:12px">${navMes(fy, 'fatmes')}</div>`;
+    h += `<div class="card"><div class="row"><div><small>Fatura de ${nomeMes(fy)}</small><b class="big" style="margin:2px 0">${brl(v)}</b><small>Fecha ${dataCurta(dt.fecha)} · vence ${dataCurta(dt.vence)} · paga com ${CONTAS[(D.cartoes.get(cid) || {}).pagaCom || 'salario']}</small></div><span class="pill ${st.cls}">${st.t}</span></div>
+      <div class="row" style="margin-top:10px;justify-content:flex-start;flex-wrap:wrap;gap:8px"><button class="btn sm ${pago ? 'sec' : ''}" data-a="fatpaga" data-k="${esc(cid + '_' + fy)}">${pago ? 'Desmarcar pagamento' : 'Marcar fatura como paga'}</button><button class="btn sm sec" data-a="ajfat" data-k="${esc(cid + '_' + fy)}">Ajustar total</button></div></div>`;
+    h += `<div class="card" style="margin-top:10px">${compras.map(g => linhaGasto(g, true)).join('') || `<p class="vazio">Nenhuma compra nesta fatura.</p>`}</div>`;
+    h += `<p class="mut" style="font-size:13px;margin-top:8px">Compras até o dia ${(D.cartoes.get(cid) || {}).fechamento} entram nesta fatura. A partir do fechamento, vão para a próxima. Use as setas para ver outras faturas.</p>`;
   } else {
     const fats = cartoes().filter(c => (c.pagaCom || 'salario') === conta).map(c => ({c, v: faturaTotal(c.id, ym)})).filter(x => x.v > 0);
     h += `<div class="card" style="margin-top:10px">` + (gs.map(g => linhaGasto(g)).join('') + fats.map(({c, v}) => { const pago = faturaPaga(c.id, ym);
@@ -86,7 +91,7 @@ function formGasto(g0) {
         if (out.conta !== 'cartao') { delete out.cartao; delete out.fatura; }
         put('gastos', out);
       });
-      if (S.tab === 'financeiro' && (mesDe(dados) !== S.mes || formaDe(dados) !== S.conta)) { if (mesDe(dados) >= ANO + '-01') S.mes = mesDe(dados); S.conta = formaDe(dados); gerarFixos(S.mes); render(); }
+      if (S.tab === 'financeiro') { if (dados.conta === 'cartao') { S.conta = formaDe(dados); S.fat[dados.cartao] = dados.fatura; } else if (mesDe(dados) !== S.mes || formaDe(dados) !== S.conta) { if (mesesTela().includes(mesDe(dados))) S.mes = mesDe(dados); S.conta = formaDe(dados); gerarFixos(S.mes); } render(); }
     });
   });
 }
@@ -188,6 +193,17 @@ function formCats() {
   });
 }
 
+function formAjusteFatura(cid, ym) {
+  const v = faturaTotal(cid, ym);
+  abrir(`<h2>Ajustar fatura</h2><p class="mut">${esc(nomeCartao(cid))} · fatura de ${nomeMes(ym).toLowerCase()}</p><form id="f" autocomplete="off">
+    <label>Quanto está essa fatura no app do banco?<input name="total" inputmode="decimal" required placeholder="0,00" value="${esc(numTxt(v))}"></label>
+    <small style="margin-top:6px">A diferença fica salva como "Saldo que já estava na fatura". As próximas compras e eventos no cartão somam em cima desse valor.</small>
+    <div class="acoes"><button type="button" class="btn sec" data-fechar>Cancelar</button><button class="btn">Salvar</button></div></form>`, el => {
+    const f = el.querySelector('#f');
+    f.addEventListener('submit', e => { e.preventDefault(); const t = num(f.total.value); if (t == null) return toast('Valor inválido.');
+      fechar(); acao('Fatura ajustada para ' + brl(t), () => salvarAjusteFatura(cid, ym, t)); });
+  });
+}
 function formCartoes() {
   const cs = cartoes();
   abrir(`<h2>Cartões de crédito</h2><p class="mut" style="font-size:14px">Compras no cartão entram sozinhas na fatura certa, conforme o dia de fechamento. O total da fatura entra no resumo da conta que paga o cartão.</p>
@@ -206,6 +222,7 @@ function formCartao(c0) {
     <small style="margin-top:6px">Compras a partir do dia do fechamento vão para a fatura seguinte. O app do banco mostra esse dia.</small>
     <label>Paga a fatura com</label>${seg('pagaCom', CONTAS, c.pagaCom || 'salario')}
     <label>Limite (opcional)<input name="limite" inputmode="decimal" value="${esc(numTxt(c.limite))}"></label>
+    ${novo ? `<label>Quanto já tem na fatura aberta (opcional)<input name="saldo" inputmode="decimal" placeholder="valor que aparece hoje no app do banco"></label>` : ''}
     <p class="aviso" id="err" hidden></p>
     <div class="acoes">${novo ? '' : '<button type="button" class="btn del" id="apagar">Apagar</button>'}<button type="button" class="btn sec" id="voltar">Voltar</button><button class="btn">Salvar</button></div></form>`, el => {
     const f = el.querySelector('#f'); const err = m => { const p = el.querySelector('#err'); p.textContent = m; p.hidden = false; };
@@ -220,8 +237,11 @@ function formCartao(c0) {
       if (!(venc >= 1 && venc <= 31) || !(fech >= 1 && fech <= 31)) return err('Os dias vão de 1 a 31.');
       const limite = f.limite.value.trim() ? num(f.limite.value) : null;
       const out = {...c, id: c.id || uid(), nome: f.nome.value.trim(), vencimento: venc, fechamento: fech, pagaCom: f.pagaCom.value, limite};
+      const saldo = novo && f.saldo.value.trim() ? num(f.saldo.value) : null;
+      if (novo && f.saldo.value.trim() && saldo == null) return err('Valor da fatura aberta inválido.');
       acao(novo ? 'Cartão criado' : 'Cartão salvo', () => {
         put('cartoes', out);
+        if (saldo) salvarAjusteFatura(out.id, faturaDe(out.id, hoje()), saldo);
         if (!novo) [...D.gastos.values()].filter(g => g.conta === 'cartao' && g.cartao === out.id && !faturaPaga(out.id, g.fatura)).forEach(g => { const fa = g.parcela ? g.fatura : faturaDe(out.id, g.data); if (fa !== g.fatura) put('gastos', {...g, fatura: fa}); });
       });
       formCartoes(); });
@@ -232,7 +252,9 @@ Object.assign(A, {
   cartoes() { formCartoes(); },
   fatpaga(k) { const i = k.lastIndexOf('_'), cid = k.slice(0, i), ym = k.slice(i + 1); const pago = faturaPaga(cid, ym);
     acao(pago ? 'Fatura voltou para pendente' : 'Fatura marcada como paga', () => pago ? del('faturas', k) : put('faturas', {id: k, cartao: cid, mes: ym, pago: true, pagoEm: hoje()})); },
-  mes(k) { S.mes = k; gerarFixos(k); render(); },
+  mes(k) { S.mes = k; S.fat = {}; gerarFixos(k); render(); },
+  fatmes(k) { if (S.conta.startsWith('c:')) S.fat[S.conta.slice(2)] = k; render(); },
+  ajfat(k) { const i = k.lastIndexOf('_'); formAjusteFatura(k.slice(0, i), k.slice(i + 1)); },
   conta(k) { S.conta = k; render(); },
   orc(k) { formOrc(k, false); },
   orcPadrao() { formOrc('salario', true); },

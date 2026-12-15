@@ -7,7 +7,7 @@ function cardMeta(m, ym) {
     <div class="row"><small style="color:var(--ink)">${esc(r.txt)}${ex ? ` <span class="mut">· ${ex} ${ex > 1 ? 'exceções' : 'exceção'}</span>` : ''}</small>${reg ? `<button class="btn sm sec" data-a="reg" data-k="${esc(m.id)}">Registrar</button>` : ''}</div></div>`;
 }
 function vMetas() {
-  let h = `<header class="top"><p class="mut">Verde dentro do limite, amarelo a partir de 80%, vermelho estourado</p><h1>Metas ${ANO}</h1></header>`;
+  let h = `<header class="top">${voltarMais()}<p class="mut">Verde dentro do limite, amarelo a partir de 80%, vermelho estourado</p><h1>Metas ${ANO}</h1></header>`;
   h += `<div class="seg" style="margin-bottom:12px"><button class="${S.mvis === 'mes' ? 'on' : ''}" data-a="mvis" data-k="mes">Mês</button><button class="${S.mvis === 'ano' ? 'on' : ''}" data-a="mvis" data-k="ano">Ano</button></div>`;
   const ms = metas();
   if (S.mvis === 'mes') {

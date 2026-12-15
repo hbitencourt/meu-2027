@@ -1,6 +1,6 @@
 // Meu 2027: base (dados, armazenamento, utilidades)
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 2 (v2.1)';
+const VERSAO = 'Parte 2 (v2.2)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -64,6 +64,9 @@ const nomeMes = ym => MES[+ym.slice(5,7)-1] + ' de ' + ym.slice(0,4);
 const ymHoje = () => hoje().slice(0,7);
 const ymRef = () => { const y = ymHoje(); return y < ANO+'-01' ? ANO+'-01' : y; };
 const mesesAno = () => MESC.map((_,i)=>ANO+'-'+pad(i+1));
+// antes de 2027 começar, o mês atual também aparece (para testar e já ir usando)
+const mesesTela = () => (ymHoje() < ANO+'-01' ? [ymHoje()] : []).concat(mesesAno());
+const ymTela = () => mesesTela().includes(ymHoje()) ? ymHoje() : ymRef();
 const lsGet = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
 const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
 
@@ -347,11 +350,11 @@ function excecoesMeta(m, ym) {
 }
 
 /* ================= Estado de tela ================= */
-const S = {tab:'hoje', mes: ymRef(), conta:'salario', mvis:'mes', mmes: ymRef(), verFeitos:false, hab:'todos', hvis:'lista', hmes: ymHoje(), cmes: ymHoje(), cdia: hoje(), fvis:'materias', fsem:'todos', ftag:'todas'};
+const S = {tab:'hoje', mes: ymTela(), conta:'salario', fat:{}, mvis:'mes', mmes: ymTela(), verFeitos:false, hab:'todos', hvis:'lista', hmes: ymHoje(), cmes: ymHoje(), cdia: hoje(), fvis:'materias', fsem:'todos', ftag:'todas'};
 const A = {};
 
 function chipsMeses(sel, acaoNome) {
-  return `<div class="chips" id="chips-${acaoNome}">${mesesAno().map((ym,i) => `<button class="chip ${ym === sel ? 'on' : ''}" data-a="${acaoNome}" data-k="${ym}">${MESC[i]}</button>`).join('')}</div>`;
+  return `<div class="chips" id="chips-${acaoNome}">${mesesTela().map(ym => `<button class="chip ${ym === sel ? 'on' : ''}" data-a="${acaoNome}" data-k="${ym}">${MESC[+ym.slice(5)-1]}${ym.slice(0,4) == ANO ? '' : ' ' + ym.slice(2,4)}</button>`).join('')}</div>`;
 }
 /* ================= Folhas (formulários) ================= */
 function abrir(html, montar) {
@@ -443,6 +446,14 @@ function datasFatura(cid, ym) {
   return {vence, fecha: ymF + '-' + pad(Math.min(fech, diasNoMes(fy, fm)))};
 }
 const faturaTotal = (cid, ym) => soma([...D.gastos.values()].filter(g => g.conta === 'cartao' && g.cartao === cid && g.fatura === ym));
+// diferença para bater com o valor do app do banco (saldo que já estava na fatura)
+function salvarAjusteFatura(cid, ym, total) {
+  const id = 'aj_' + cid + '_' + ym, atual = D.gastos.get(id);
+  const semAj = Math.round((faturaTotal(cid, ym) - (atual ? Number(atual.valor) || 0 : 0)) * 100) / 100;
+  const dif = Math.round((total - semAj) * 100) / 100;
+  if (!dif) { if (atual) del('gastos', id); return; }
+  put('gastos', {...(atual || {}), id, nome: 'Saldo que já estava na fatura', valor: dif, categoria: '', data: addDias(datasFatura(cid, ym).fecha, -1), status: 'pendente', comentario: 'Ajuste para bater com o app do banco', conta: 'cartao', cartao: cid, fatura: ym, excecao: false, ajuste: true});
+}
 const faturaPaga = (cid, ym) => !!(D.faturas.get(cid + '_' + ym) || {}).pago;
 function statusFatura(cid, ym) {
   if (faturaPaga(cid, ym)) return {t: 'Paga', cls: 'pago'};
