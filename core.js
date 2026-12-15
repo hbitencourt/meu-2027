@@ -1,6 +1,6 @@
 // Meu 2027: base (dados, armazenamento, utilidades)
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 3 (v3.2)';
+const VERSAO = 'Parte 3 (v3.3)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -198,17 +198,28 @@ async function pedirPersistencia() {
 }
 
 /* ================= Regras automáticas ================= */
-function gerarFixos(ym) {
-  if (!iniciado || ym < ANO + '-01') return;
-  const mk = D.geracoes.get(ym); const feitos = new Set((mk && mk.fixos) || []); const novos = [];
-  const [y, m] = ym.split('-').map(Number);
-  for (const f of fixos()) {
-    if (f.ativo === false || feitos.has(f.id) || (f.desde || ANO + '-01') > ym) continue;
-    const id = 'fx_' + f.id + '_' + ym;
-    if (!D.gastos.has(id)) put('gastos', aplicarForma({id, nome:f.nome, valor:f.valor, conta:f.conta, categoria:f.categoria, data: ym + '-' + pad(Math.min(f.dia, diasNoMes(y, m))), status:'pendente', comentario:'Conta fixa', fixo:f.id, mes: ym, excecao:false}, formaDe(f)));
-    novos.push(f.id);
+// data da conta fixa no orçamento ym: o dia do vencimento dentro do período pago por aquele dinheiro
+// (ex.: faculdade dia 29 com salário caindo 29/01 fica em 29/01 no orçamento de fevereiro).
+// Se o dia não cai dentro do período, a conta fica no dia em que o dinheiro cai.
+function dataFixo(f, ym) {
+  const conta = f.conta === 'cartao' ? ((D.cartoes.get(f.cartao) || {}).pagaCom || 'salario') : (f.conta || 'salario');
+  const p = periodo(conta, ym); let d = '';
+  for (const om of [ymMais(ym, -1), ym, ymMais(ym, 1)]) { const [y, m] = om.split('-').map(Number); const x = om + '-' + pad(Math.min(f.dia, diasNoMes(y, m))); if (x >= p.ini && x <= p.fim) d = x; }
+  return d || p.ini;
+}
+function gerarFixos(ym0) {
+  if (!iniciado) return;
+  for (const ym of [ym0, ymMais(ym0, 1)]) {
+    if (ym < ANO + '-01' || ym > ANO + '-12') continue;
+    const mk = D.geracoes.get(ym); const feitos = new Set((mk && mk.fixos) || []); const novos = [];
+    for (const f of fixos()) {
+      if (f.ativo === false || feitos.has(f.id) || (f.desde || ANO + '-01') > ym) continue;
+      const id = 'fx_' + f.id + '_' + ym;
+      if (!D.gastos.has(id)) { const g = aplicarForma({id, nome:f.nome, valor:f.valor, conta:f.conta, categoria:f.categoria, data: dataFixo(f, ym), status:'pendente', comentario:'Conta fixa', fixo:f.id, excecao:false}, formaDe(f)); if (g.conta !== 'cartao') g.mes = ym; put('gastos', g); }
+      novos.push(f.id);
+    }
+    if (novos.length) put('geracoes', {id: ym, fixos: [...feitos, ...novos]});
   }
-  if (novos.length) put('geracoes', {id: ym, fixos: [...feitos, ...novos]});
 }
 async function aoIniciar() {
   for (const g of [...D.gastos.values()]) if (g.categoria === 'Pokémon GO') put('gastos', {...g, categoria: 'Pokémon'});
@@ -225,7 +236,15 @@ async function aoIniciar() {
     }
     put('config', {...cfg(), semeadoP3: true});
   }
-  for (const g of [...D.gastos.values()]) if (g.fixo && !g.mes && /_\d{4}-\d{2}$/.test(g.id)) put('gastos', {...g, mes: g.id.slice(-7)});
+  // contas fixas seguem o ciclo do dinheiro (antes ficavam presas ao mês do vencimento)
+  if (!cfg().fixosCiclo) {
+    for (const g of [...D.gastos.values()]) { const ym = g.id.slice(-7), f = fixos().find(x => x.id === g.fixo);
+      if (!g.fixo || !/^fx_.*_\d{4}-\d{2}$/.test(g.id) || g.conta === 'cartao') continue;
+      const o = {...g, mes: ym}; const [y, m] = ym.split('-').map(Number);
+      if (f && g.status === 'pendente' && g.data === ym + '-' + pad(Math.min(f.dia, diasNoMes(y, m)))) o.data = dataFixo(f, ym);
+      put('gastos', o); }
+    put('config', {...cfg(), fixosCiclo: true});
+  }
   if (!S.mesManual) S.mes = cicloHoje('salario');
   const ate = [ymRef(), cicloHoje('salario'), cicloHoje('caju')].sort().pop();
   for (const ym of mesesAno()) if (ym <= ate) gerarFixos(ym);
