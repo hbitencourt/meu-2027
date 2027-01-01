@@ -1,6 +1,6 @@
 // Meu 2027: base (dados, armazenamento, utilidades)
 /* ================= Constantes ================= */
-const VERSAO = 'Parte 3 (v3.4)';
+const VERSAO = 'Parte 3 (v3.5)';
 const ANO = 2027;
 const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MESC = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -359,7 +359,7 @@ const corLimite = (v, max) => v > max ? 'bad' : (max > 0 ? v / max >= .8 : v > 0
 const bar = (pct, cor) => `<div class="bar"><i class="c-${cor}" style="width:${Math.max(0, Math.min(100, pct*100)).toFixed(1)}%"></i></div>`;
 
 /* ===== avaliação das metas ===== */
-const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 function palavrasHab(h) { const d = habitosDef().find(x => x.id === h); return ((d && d.palavras) || []).map(norm).filter(Boolean); }
 function habitosDoGasto(g) { const txt = norm([g.nome, g.categoria, g.comentario].join(' ')); return habitosDef().filter(h => palavrasHab(h.id).some(p => txt.includes(p))); }
 // registros do hábito + gastos com palavra-chave (um gasto não conta se já existe registro do hábito no mesmo dia)
@@ -462,6 +462,9 @@ function abrir(html, montar) {
 function fechar() { $('#sheet').hidden = true; $('#sheetIn').innerHTML = ''; document.body.style.overflow = ''; }
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') fechar(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) fechar(); });
+// campo tocado fica visível acima do teclado; aviso de erro aparece mesmo se estiver lá embaixo
+$('#sheetIn').addEventListener('focusin', e => { if (e.target.matches('input:not([type=checkbox]):not([type=hidden]),textarea,select')) setTimeout(() => { try { e.target.scrollIntoView({block: 'center', behavior: 'smooth'}); } catch (x) {} }, 350); });
+new MutationObserver(ms => { for (const m of ms) if (m.target.id === 'err' && !m.target.hidden && m.target.textContent) { try { m.target.scrollIntoView({block: 'center', behavior: 'smooth'}); } catch (x) {} } }).observe($('#sheetIn'), {subtree: true, attributes: true, attributeFilter: ['hidden'], childList: false});
 const seg = (name, opts, val) => `<div class="seg" data-seg="${name}">${Object.entries(opts).map(([k,v]) => `<button type="button" data-v="${esc(k)}" class="${k === val ? 'on' : ''}">${esc(v)}</button>`).join('')}</div><input type="hidden" name="${name}" value="${esc(val)}">`;
 $('#sheetIn').addEventListener('click', e => {
   const b = e.target.closest('.seg button, [data-pag] button'); if (!b) return;
