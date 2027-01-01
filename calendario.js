@@ -91,7 +91,13 @@ function formEvento(e0, dataIni) {
     gp.addEventListener('input', () => { ler(); total(); });
     el.querySelector('#addg').addEventListener('click', () => { ler(); linhas.push({id: uid(), valor: '', desc: '', forma: 'salario', categoria: 'Lazer'}); desenha(); gp.lastElementChild.querySelector('input').focus(); });
     desenha();
-    f.periodo.addEventListener('change', () => { el.querySelector('#per').hidden = !f.periodo.checked; if (f.periodo.checked && !f.fim.value) f.fim.value = f.inicio.value; });
+    f.periodo.addEventListener('change', () => { el.querySelector('#per').hidden = !f.periodo.checked; if (f.periodo.checked && (!f.fim.value || f.fim.value < f.inicio.value)) f.fim.value = f.inicio.value; });
+    // mudar a data de início leva o fim junto, mantendo a duração
+    let ini0 = f.inicio.value;
+    f.inicio.addEventListener('change', () => { const ni = f.inicio.value; if (!ni) return;
+      if (f.fim.value && ini0) { const dias = Math.round((pd(f.fim.value) - pd(ini0)) / 864e5); f.fim.value = addDias(ni, Math.max(0, dias)); }
+      if (!f.fim.value || f.fim.value < ni) f.fim.value = ni;
+      ini0 = ni; });
     el.querySelector('#apagar')?.addEventListener('click', () => { fechar(); acao('Evento apagado', () => { syncGastosEvento(e, true); del('eventos', e.id); }); });
     f.addEventListener('submit', ev => { ev.preventDefault(); ler();
       const err = m => { const p = el.querySelector('#err'); p.textContent = m; p.hidden = false; };
